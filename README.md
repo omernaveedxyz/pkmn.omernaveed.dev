@@ -1,7 +1,7 @@
 # 100% Pokémon — Completionism Tracker
 
 A personal, client-only web app for tracking a 100% Pokémon completionism challenge across every
-generation. Live at **pkmn.omernaveed.dev**.
+generation. Live at **pkmn.omernaveed.dev** (Cloudflare Pages project `pkmn-omernaveed-dev`).
 
 - **No backend, no database, no accounts.** All progress lives in each visitor's browser
   `localStorage`.
@@ -77,28 +77,31 @@ Both `sample/` and `data-backup/` are gitignored — they never ship.
 ## Deployment (Cloudflare Pages)
 
 The app is a fully static build — `build/` is the output directory. The Pages project
-`pkmn-tracker` already exists on the owner's Cloudflare account.
+`pkmn-omernaveed-dev` exists on the owner's Cloudflare account and is deployed automatically by
+Forgejo Actions (`.forgejo/workflows/deploy.yml`) on every push to `main`:
+
+- runner container `node:22-bookworm`
+- `npm ci` → `npm run check` → `npm run test` → `npm run build`
+- `wrangler pages deploy build --project-name pkmn-omernaveed-dev --branch main`
+
+The workflow reads the repository secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`
+(already configured in Forgejo).
+
+Manual deploys:
 
 ```sh
 npm run deploy   # build + upload build/ to Cloudflare Pages
 ```
 
-Or connect the repository in the Cloudflare dashboard for automatic deploys:
+Custom domain: `pkmn.omernaveed.dev` is attached to the project. The DNS record in the
+`omernaveed.dev` zone must be:
 
-1. Push this repo to a **private** GitHub repository.
-2. Cloudflare → Workers & Pages → Pages → connect the repository.
-   - Framework preset: SvelteKit
-   - Build command: `npm run build`
-   - Build output directory: `build`
-   - Node version: 20+ (Node 22/26 recommended)
-3. Custom domain `pkmn.omernaveed.dev` — the domain is attached to the Pages project, but the
-   DNS record must exist in the `omernaveed.dev` zone:
-   - Type: `CNAME`
-   - Name: `pkmn`
-   - Target: `pkmn-tracker.pages.dev`
-   - Proxy: enabled
-4. Every push to the production branch rebuilds and deploys. `static/_redirects` rewrites all
-   unknown routes to the app shell (SPA routing for `/gen/...` URLs).
+- Type: `CNAME`
+- Name: `pkmn`
+- Target: `pkmn-omernaveed-dev.pages.dev`
+- Proxy: enabled
+
+`static/_redirects` rewrites all unknown routes to the app shell (SPA routing for `/gen/...` URLs).
 
 Alternatively, deploy manually with Wrangler:
 

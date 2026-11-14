@@ -18,7 +18,7 @@
 		"test:watch": "vitest",
 		"smoke": "node scripts/smoke.mjs",
 		"import:notes": "tsx scripts/import-notes.ts",
-		"deploy": "npm run build && wrangler pages deploy build --project-name pkmn-tracker --branch main"
+		"deploy": "npm run build && wrangler pages deploy build --project-name pkmn-omernaveed-dev --branch main"
 	},
 	"devDependencies": {
 		"@sveltejs/adapter-static": "^4.0.1",
