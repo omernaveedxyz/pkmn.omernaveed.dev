@@ -12,7 +12,7 @@ import {
 	sortOakEntries
 } from './oak';
 
-function section(entries: Array<{ status: 'todo' | 'caught' | 'evolve'; gameId?: string }>): OakSection {
+function section(entries: Array<{ status: 'todo' | 'caught' | 'evolve'; gameIds?: string[] }>): OakSection {
 	return {
 		id: 'section',
 		name: 'Pre-Badge 1',
@@ -21,7 +21,7 @@ function section(entries: Array<{ status: 'todo' | 'caught' | 'evolve'; gameId?:
 			dex: index + 1,
 			name: `Pokemon ${index + 1}`,
 			status: entry.status,
-			gameId: entry.gameId
+			gameIds: entry.gameIds
 		}))
 	};
 }
@@ -55,21 +55,31 @@ describe('isSectionComplete', () => {
 });
 
 describe('oakGameSplit', () => {
-	it('counts entries per game, with an unassigned bucket', () => {
+	it('counts an entry in every game it is available in, plus the any-game bucket', () => {
 		const challenge = {
 			sections: [
 				section([
-					{ status: 'caught', gameId: 'red' },
-					{ status: 'todo', gameId: 'blue' },
+					{ status: 'caught', gameIds: ['red', 'blue'] },
+					{ status: 'todo', gameIds: ['blue'] },
 					{ status: 'caught' }
 				])
 			]
 		};
 		const split = oakGameSplit(challenge);
 		expect(split).toHaveLength(3);
-		expect(split.find((bucket) => bucket.gameId === 'red')?.counts.caught).toBe(1);
-		expect(split.find((bucket) => bucket.gameId === 'blue')?.counts.todo).toBe(1);
-		expect(split.find((bucket) => bucket.gameId === undefined)?.counts.caught).toBe(1);
+		expect(split.find((bucket) => bucket.gameId === 'red')?.counts).toMatchObject({
+			total: 1,
+			caught: 1
+		});
+		expect(split.find((bucket) => bucket.gameId === 'blue')?.counts).toMatchObject({
+			total: 2,
+			caught: 1,
+			todo: 1
+		});
+		expect(split.find((bucket) => bucket.gameId === undefined)?.counts).toMatchObject({
+			total: 1,
+			caught: 1
+		});
 	});
 });
 

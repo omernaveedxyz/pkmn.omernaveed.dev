@@ -51,8 +51,8 @@ export interface OakEntry {
 	dex: number;
 	name: string;
 	status: OakStatus;
-	/** Which game of this generation it is caught in; absent = unassigned. */
-	gameId?: string;
+	/** Games of this generation where it can be caught; empty = Any game. */
+	gameIds?: string[];
 }
 
 export interface OakSection {
@@ -125,4 +125,4 @@ export interface AppData {
 	changelog: ChangelogEntry[];
 }
 
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 4;

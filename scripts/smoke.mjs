@@ -220,13 +220,19 @@ try {
 		const data = JSON.parse(localStorage.getItem('pkmn-tracker-data') ?? 'null');
 		return (
 			data?.generations?.[0]?.oak?.sections?.[0]?.entries?.map(
-				/** @param {{ gameId?: string }} entry */
-				(entry) => entry.gameId
+				/** @param {{ gameIds?: string[] }} entry */
+				(entry) => entry.gameIds ?? []
 			) ?? []
 		);
 	});
-	if (defaultGames.length !== 3 || defaultGames.some(Boolean)) {
-		throw new Error('new oak entries should start unassigned');
+	if (
+		defaultGames.length !== 3 ||
+		defaultGames.some(
+			/** @param {string[]} ids */
+			(ids) => ids.length > 0
+		)
+	) {
+		throw new Error('new oak entries should start with no games');
 	}
 	remember('new oak entries default to any game');
 
@@ -261,12 +267,28 @@ try {
 		return (
 			entries.length === 3 &&
 			entries.every(
-				/** @param {{ gameId?: string }} entry */
-				(entry) => entry.gameId && entry.gameId === entries[0].gameId
+				/** @param {{ gameIds?: string[] }} entry */
+				(entry) => (entry.gameIds ?? []).length === 1
 			)
 		);
 	});
-	remember('games can be bulk-assigned within a section');
+	remember('a game can be added to many entries at once');
+
+	await section1.getByRole('button', { name: 'Select tiles' }).click();
+	await section1.getByRole('button', { name: 'Select all' }).click();
+	await section1.getByRole('button', { name: 'Blue', exact: true }).click();
+	await page.waitForFunction(() => {
+		const data = JSON.parse(localStorage.getItem('pkmn-tracker-data') ?? 'null');
+		const entries = data?.generations?.[0]?.oak?.sections?.[0]?.entries ?? [];
+		return (
+			entries.length === 3 &&
+			entries.every(
+				/** @param {{ gameIds?: string[] }} entry */
+				(entry) => (entry.gameIds ?? []).length === 2
+			)
+		);
+	});
+	remember('multiple games can be added to the same entries');
 
 	await section1.getByRole('button', { name: 'Select tiles' }).click();
 	await section1.getByRole('button', { name: 'Select all' }).click();
@@ -277,12 +299,28 @@ try {
 		return (
 			entries.length === 3 &&
 			entries.every(
-				/** @param {{ gameId?: string }} entry */
-				(entry) => !entry.gameId
+				/** @param {{ gameIds?: string[] }} entry */
+				(entry) => (entry.gameIds ?? []).length === 0
 			)
 		);
 	});
-	remember('bulk assignment can reset entries to any game');
+	remember('games can be cleared back to any game');
+
+	const bulbasaurTile = page.getByRole('button', { name: 'Bulbasaur' }).locator('..');
+	await bulbasaurTile.getByTitle(/^Games:/).click();
+	const gamesDialog = page.getByRole('dialog', { name: 'Where can Bulbasaur be caught?' });
+	await gamesDialog.getByRole('checkbox', { name: 'Pokémon Red Version', exact: true }).check();
+	await gamesDialog.getByRole('checkbox', { name: 'Pokémon Blue Version', exact: true }).check();
+	await gamesDialog.getByRole('button', { name: 'Save' }).click();
+	await page.waitForFunction(() => {
+		const data = JSON.parse(localStorage.getItem('pkmn-tracker-data') ?? 'null');
+		const entry = data?.generations?.[0]?.oak?.sections?.[0]?.entries?.find(
+			/** @param {{ name: string; gameIds?: string[] }} candidate */
+			(candidate) => candidate.name === 'Bulbasaur'
+		);
+		return (entry?.gameIds ?? []).length === 2;
+	});
+	remember('a pokemon can be available in multiple games');
 	await page.getByRole('button', { name: 'Editing' }).click();
 
 	await page.getByRole('button', { name: 'Bulbasaur' }).click();

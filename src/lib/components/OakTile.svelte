@@ -6,6 +6,7 @@
 	import { tracker } from '#lib/data/store.svelte';
 	import { confirmDialog } from '#lib/ui/confirm.svelte';
 	import { iconButton } from '#lib/ui/classes';
+	import OakGamePicker from './OakGamePicker.svelte';
 	import pokeball from '#lib/assets/favicon.svg';
 
 	interface Props {
@@ -31,7 +32,16 @@
 	}: Props = $props();
 
 	let status = $derived(entry.status);
-	let game = $derived(games.find((candidate) => candidate.id === entry.gameId));
+	let gamesOpen = $state(false);
+	let entryGames = $derived(
+		(entry.gameIds ?? [])
+			.map((id) => games.find((candidate) => candidate.id === id))
+			.filter((candidate): candidate is Game => Boolean(candidate))
+	);
+	let gamesLabel = $derived(entryGames.map((game) => shortGameLabel(game.title)).join(' + '));
+	let gamesTitle = $derived(
+		entryGames.length > 0 ? entryGames.map((game) => game.title).join(', ') : 'Any game'
+	);
 
 	function handleClick() {
 		if (selecting) {
@@ -47,13 +57,6 @@
 
 	function toggleEvolve() {
 		tracker.setOakEntryStatus(genId, sectionId, entry.id, status === 'evolve' ? 'todo' : 'evolve');
-	}
-
-	function cycleGame() {
-		if (!editable || selecting) return;
-		const options: Array<string | undefined> = [undefined, ...games.map((candidate) => candidate.id)];
-		const index = options.indexOf(entry.gameId);
-		tracker.setOakEntryGame(genId, sectionId, entry.id, options[(index + 1) % options.length]);
 	}
 
 	async function removeEntry() {
@@ -125,18 +128,18 @@
 	{#if editable && !selecting}
 		<button
 			type="button"
-			onclick={cycleGame}
-			class="absolute top-1 right-1 max-w-18 truncate rounded-full border border-slate-200 bg-white/90 px-1.5 py-0.5 text-[9px] font-bold tracking-wide text-slate-500 uppercase transition-colors hover:text-slate-800 dark:border-slate-700 dark:bg-slate-900/90 dark:text-slate-400 dark:hover:text-slate-200"
-			title={game ? `${game.title} — click to change game` : 'Any game — click to assign'}
+			onclick={() => (gamesOpen = true)}
+			class="absolute top-1 right-1 max-w-24 truncate rounded-full border border-slate-200 bg-white/90 px-1.5 py-0.5 text-[9px] font-semibold tracking-wide text-slate-600 transition-colors hover:text-slate-900 dark:border-slate-700 dark:bg-slate-900/90 dark:text-slate-300 dark:hover:text-slate-100"
+			title="Games: {gamesTitle} — click to edit"
 		>
-			{game ? shortGameLabel(game.title) : 'ANY'}
+			{gamesLabel || 'ANY'}
 		</button>
-	{:else if game}
+	{:else if gamesLabel}
 		<span
-			class="absolute top-1 right-1 max-w-18 truncate rounded-full border border-slate-200 bg-white/90 px-1.5 py-0.5 text-[9px] font-bold tracking-wide text-slate-500 uppercase dark:border-slate-700 dark:bg-slate-900/90 dark:text-slate-400"
-			title={game.title}
+			class="absolute top-1 right-1 max-w-24 truncate rounded-full border border-slate-200 bg-white/90 px-1.5 py-0.5 text-[9px] font-semibold tracking-wide text-slate-600 dark:border-slate-700 dark:bg-slate-900/90 dark:text-slate-300"
+			title={gamesTitle}
 		>
-			{shortGameLabel(game.title)}
+			{gamesLabel}
 		</span>
 	{/if}
 
@@ -177,3 +180,7 @@
 		</div>
 	{/if}
 </div>
+
+{#if gamesOpen}
+	<OakGamePicker {genId} {sectionId} {entry} {games} onclose={() => (gamesOpen = false)} />
+{/if}

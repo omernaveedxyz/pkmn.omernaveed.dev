@@ -544,7 +544,7 @@ class TrackerStore {
 	addOakEntries(
 		genId: string,
 		sectionId: string,
-		entries: Array<{ dex: number; name: string; gameId?: string }>
+		entries: Array<{ dex: number; name: string; gameIds?: string[] }>
 	): { added: number; skipped: number } {
 		const generation = this.getGeneration(genId);
 		const section = this.getOakSection(genId, sectionId);
@@ -577,7 +577,7 @@ class TrackerStore {
 				dex,
 				name,
 				status: 'todo',
-				gameId: entry.gameId
+				gameIds: entry.gameIds ? [...new Set(entry.gameIds)] : []
 			});
 			added += 1;
 		}
@@ -599,24 +599,42 @@ class TrackerStore {
 		this.save();
 	}
 
-	setOakEntryGame(genId: string, sectionId: string, entryId: string, gameId: string | undefined): void {
+	setOakEntryGames(
+		genId: string,
+		sectionId: string,
+		entryId: string,
+		gameIds: string[]
+	): void {
 		const entry = this.getOakEntry(genId, sectionId, entryId);
 		if (!entry) return;
-		entry.gameId = gameId;
+		entry.gameIds = [...new Set(gameIds)];
 		this.save();
 	}
 
-	setOakEntriesGame(
+	addOakEntriesGame(
 		genId: string,
 		sectionId: string,
 		entryIds: string[],
-		gameId: string | undefined
+		gameId: string
 	): void {
 		const section = this.getOakSection(genId, sectionId);
 		if (!section || entryIds.length === 0) return;
 		const ids = new Set(entryIds);
 		for (const entry of section.entries) {
-			if (ids.has(entry.id)) entry.gameId = gameId;
+			if (!ids.has(entry.id)) continue;
+			const current = new Set(entry.gameIds ?? []);
+			current.add(gameId);
+			entry.gameIds = [...current];
+		}
+		this.save();
+	}
+
+	clearOakEntriesGames(genId: string, sectionId: string, entryIds: string[]): void {
+		const section = this.getOakSection(genId, sectionId);
+		if (!section || entryIds.length === 0) return;
+		const ids = new Set(entryIds);
+		for (const entry of section.entries) {
+			if (ids.has(entry.id)) entry.gameIds = [];
 		}
 		this.save();
 	}

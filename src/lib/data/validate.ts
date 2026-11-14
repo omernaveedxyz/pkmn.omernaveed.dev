@@ -157,8 +157,21 @@ function normalizeOakEntry(raw: unknown): OakEntry {
 		dex: num(obj.dex) ?? 0,
 		name: str(obj.name) ?? 'Unknown',
 		status: oakStatus(obj.status),
-		gameId: str(obj.gameId)
+		gameIds: normalizeOakGameIds(obj.gameIds, obj.gameId)
 	};
+}
+
+function normalizeOakGameIds(rawIds: unknown, legacyGameId: unknown): string[] {
+	const ids: string[] = [];
+	if (Array.isArray(rawIds)) {
+		for (const value of rawIds) {
+			if (typeof value === 'string' && value && !ids.includes(value)) ids.push(value);
+		}
+	}
+	if (ids.length === 0 && typeof legacyGameId === 'string' && legacyGameId) {
+		ids.push(legacyGameId);
+	}
+	return ids;
 }
 
 function normalizeChangelogEntry(raw: unknown): ChangelogEntry {

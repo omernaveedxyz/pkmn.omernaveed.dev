@@ -47,10 +47,18 @@ export function oakGameSplit(challenge: OakChallenge): OakGameSplitEntry[] {
 	const buckets = new Map<string, OakCounts>();
 	for (const section of challenge.sections) {
 		for (const entry of section.entries) {
-			const key = entry.gameId ?? '';
-			const counts = buckets.get(key) ?? emptyOakCounts();
-			addInto(counts, entry);
-			buckets.set(key, counts);
+			const gameIds = entry.gameIds ?? [];
+			if (gameIds.length === 0) {
+				const counts = buckets.get('') ?? emptyOakCounts();
+				addInto(counts, entry);
+				buckets.set('', counts);
+			} else {
+				for (const gameId of gameIds) {
+					const counts = buckets.get(gameId) ?? emptyOakCounts();
+					addInto(counts, entry);
+					buckets.set(gameId, counts);
+				}
+			}
 		}
 	}
 	return [...buckets.entries()].map(([gameId, counts]) => ({

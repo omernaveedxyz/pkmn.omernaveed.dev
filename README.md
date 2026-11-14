@@ -64,11 +64,13 @@ pnpm dev             # http://localhost:5173
   the generation are grayed out and unselectable in the picker, and skipped on paste; unknown names
   become custom entries with a Poké Ball placeholder.
 - Click a tile to toggle `caught`; use the hover arrow to flag `needs evolution` (amber). Edit mode
-  assigns each entry to a game (badge click cycles) or bulk-selects tiles in a section and assigns
-  them all at once. New entries start as **Any game**; `Any game` also resets an assignment.
+  assigns one or more games per entry (the tile badge opens a game-availability picker), or
+  bulk-selects tiles in a section and adds a game to all of them at once. New entries start as
+  **Any game**; clearing every game (or `Any game` in bulk) resets it.
   Renaming/reordering/deleting sections and removing entries happen in edit mode.
 - Pokémon display in national dex order regardless of paste order; custom entries (dex 0) appear
-  last, sorted by name.
+  last, sorted by name. Per-game counts in the header can overlap, since a Pokémon may be available
+  in several games.
 - Completing every entry in a section writes a changelog entry
   ("Completed Pre-Badge 2 of the Professor Oak Challenge in Generation 1"); un-completing a section
   removes it. Oak progress is tracked separately from the main checklist percentage.

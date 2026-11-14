@@ -61,13 +61,21 @@
 		selectedIds = [];
 	}
 
-	function assignSelected(gameId: string | undefined) {
+	function addGameSelected(gameId: string) {
 		if (selectedIds.length === 0) return;
-		tracker.setOakEntriesGame(genId, section.id, selectedIds, gameId);
-		const game = gameId ? games.find((candidate) => candidate.id === gameId) : undefined;
+		tracker.addOakEntriesGame(genId, section.id, selectedIds, gameId);
+		const game = games.find((candidate) => candidate.id === gameId);
 		toast.push(
-			`${selectedIds.length} Pokémon assigned to ${game ? shortGameLabel(game.title) : 'Any game'}.`
+			`${selectedIds.length} Pokémon now available in ${game ? shortGameLabel(game.title) : 'that game'}.`
 		);
+		selectedIds = [];
+		selecting = false;
+	}
+
+	function clearGamesSelected() {
+		if (selectedIds.length === 0) return;
+		tracker.clearOakEntriesGames(genId, section.id, selectedIds);
+		toast.push(`${selectedIds.length} Pokémon set to Any game.`);
 		selectedIds = [];
 		selecting = false;
 	}
@@ -122,7 +130,9 @@
 		</button>
 
 		<div class="flex shrink-0 items-center gap-2">
-			<ProgressBar percent={percent} {accent} class="hidden w-24 md:block" />
+			<div class="hidden w-24 md:block">
+				<ProgressBar percent={percent} {accent} />
+			</div>
 			<span class="w-10 text-right text-xs font-semibold tabular-nums">{percent}%</span>
 			{#if ui.editMode}
 				<div class="flex items-center gap-0.5 border-l border-slate-200 pl-1.5 dark:border-slate-800">
@@ -180,25 +190,26 @@
 							</span>
 							<button type="button" class={gameChipClass} onclick={selectAll}>Select all</button>
 							<button type="button" class={gameChipClass} onclick={clearSelection}>Clear</button>
-							<span class="mx-1 text-[11px] text-slate-500 dark:text-slate-400">Assign to</span>
-							<button
-								type="button"
-								class={gameChipClass}
-								onclick={() => assignSelected(undefined)}
-								disabled={selectedIds.length === 0}
-							>
-								Any game
-							</button>
+							<span class="mx-1 text-[11px] text-slate-500 dark:text-slate-400">Add game</span>
 							{#each games as game (game.id)}
 								<button
 									type="button"
 									class={gameChipClass}
-									onclick={() => assignSelected(game.id)}
+									onclick={() => addGameSelected(game.id)}
 									disabled={selectedIds.length === 0}
 								>
 									{shortGameLabel(game.title)}
 								</button>
 							{/each}
+							<button
+								type="button"
+								class={gameChipClass}
+								onclick={clearGamesSelected}
+								disabled={selectedIds.length === 0}
+								title="Clear games (Any game)"
+							>
+								Any game
+							</button>
 							<button
 								type="button"
 								class="ml-auto text-[11px] font-semibold text-sky-800 underline underline-offset-2 dark:text-sky-300"

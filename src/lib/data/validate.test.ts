@@ -26,7 +26,7 @@ describe('normalizeAppData', () => {
 		});
 
 		const game = data.generations[0].games[0];
-		expect(data.schemaVersion).toBe(3);
+		expect(data.schemaVersion).toBe(4);
 		expect(data.rules).toBe('');
 		expect(game.role).toBe('Traditional playthrough');
 		expect(game.checklist[0].state).toBe('done');
@@ -90,7 +90,9 @@ describe('normalizeAppData', () => {
 							{
 								name: 'Pre-Badge 1',
 								entries: [
-									{ dex: 25, name: 'Pikachu', status: 'evolve', gameId: 'red' },
+									{ dex: 25, name: 'Pikachu', status: 'evolve', gameIds: ['red', 'blue'] },
+									{ dex: 1, name: 'Bulbasaur', status: 'caught', gameId: 'red' },
+									{ dex: 4, name: 'Charmander', status: 'todo', gameIds: [], gameId: 'blue' },
 									{ junk: true }
 								]
 							}
@@ -101,15 +103,18 @@ describe('normalizeAppData', () => {
 			changelog: [{ text: 'Completed Pre-Badge 1', oakSectionId: 's1', generationId: 'g1' }]
 		});
 		const oak = data.generations[0].oak;
+		const entries = oak?.sections[0].entries ?? [];
 		expect(oak?.sections).toHaveLength(1);
 		expect(oak?.sections[0].name).toBe('Pre-Badge 1');
-		expect(oak?.sections[0].entries).toHaveLength(1);
-		expect(oak?.sections[0].entries[0]).toMatchObject({
+		expect(entries).toHaveLength(3);
+		expect(entries[0]).toMatchObject({
 			dex: 25,
 			name: 'Pikachu',
 			status: 'evolve',
-			gameId: 'red'
+			gameIds: ['red', 'blue']
 		});
+		expect(entries[1].gameIds).toEqual(['red']);
+		expect(entries[2].gameIds).toEqual(['blue']);
 		expect(data.changelog[0].oakSectionId).toBe('s1');
 		expect(data.changelog[0].generationId).toBe('g1');
 	});
