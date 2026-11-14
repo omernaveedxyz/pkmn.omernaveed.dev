@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { ChevronDown, ChevronUp, Pencil, Plus, Trash2 } from '@lucide/svelte';
 	import type { Game, OakSection } from '#lib/types';
-	import { oakPercent, oakSectionCounts, shortGameLabel } from '#lib/data/oak';
+	import { oakPercent, oakSectionCounts, shortGameLabel, sortOakEntries } from '#lib/data/oak';
 	import { tracker } from '#lib/data/store.svelte';
 	import { confirmDialog } from '#lib/ui/confirm.svelte';
 	import { ui } from '#lib/ui/state.svelte';
@@ -30,6 +30,7 @@
 	let counts = $derived(oakSectionCounts(section));
 	let percent = $derived(oakPercent(counts));
 	let complete = $derived(counts.total > 0 && counts.caught === counts.total);
+	let displayEntries = $derived(sortOakEntries(section.entries));
 
 	const gameChipClass =
 		'rounded-full border border-slate-300 bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-700 transition-colors hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800';
@@ -209,7 +210,7 @@
 					</div>
 				{/if}
 				<div class="grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-6 xl:grid-cols-8">
-					{#each section.entries as entry (entry.id)}
+					{#each displayEntries as entry (entry.id)}
 						<OakTile
 							{genId}
 							sectionId={section.id}

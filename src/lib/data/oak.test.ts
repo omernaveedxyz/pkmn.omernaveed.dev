@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { OakChallenge, OakSection } from '../types';
+import type { OakChallenge, OakEntry, OakSection } from '../types';
 import {
 	isSectionComplete,
 	oakCounts,
@@ -8,7 +8,8 @@ import {
 	oakSectionCounts,
 	oakTemplateSections,
 	oakTrackedKeys,
-	shortGameLabel
+	shortGameLabel,
+	sortOakEntries
 } from './oak';
 
 function section(entries: Array<{ status: 'todo' | 'caught' | 'evolve'; gameId?: string }>): OakSection {
@@ -111,5 +112,24 @@ describe('oakTrackedKeys', () => {
 			]
 		};
 		expect(oakTrackedKeys(challenge)).toEqual(new Set(['dex:1', 'name:custom thing']));
+	});
+});
+
+describe('sortOakEntries', () => {
+	it('orders by national dex and puts custom names last, alphabetically', () => {
+		const entries: OakEntry[] = [
+			{ id: 'custom-z', dex: 0, name: 'Zeta Form', status: 'todo' },
+			{ id: 'pikachu', dex: 25, name: 'Pikachu', status: 'todo' },
+			{ id: 'bulbasaur', dex: 1, name: 'Bulbasaur', status: 'todo' },
+			{ id: 'custom-a', dex: 0, name: 'Alpha Form', status: 'todo' },
+			{ id: 'charmander', dex: 4, name: 'Charmander', status: 'todo' }
+		];
+		expect(sortOakEntries(entries).map((entry) => entry.id)).toEqual([
+			'bulbasaur',
+			'charmander',
+			'pikachu',
+			'custom-a',
+			'custom-z'
+		]);
 	});
 });

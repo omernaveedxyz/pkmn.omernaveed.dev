@@ -77,6 +77,16 @@ export function oakTrackedKeys(challenge: OakChallenge): Set<string> {
 	return keys;
 }
 
+/** National dex order; custom entries (dex 0) go last, sorted by name. */
+export function sortOakEntries(entries: OakEntry[]): OakEntry[] {
+	return [...entries].sort((a, b) => {
+		if (a.dex > 0 && b.dex > 0) return a.dex - b.dex;
+		if (a.dex > 0) return -1;
+		if (b.dex > 0) return 1;
+		return a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
+	});
+}
+
 const BADGE_COUNTS: Record<number, number> = {
 	1: 8,
 	2: 16,

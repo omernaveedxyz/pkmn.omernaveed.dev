@@ -185,12 +185,20 @@ try {
 	await page.getByRole('button', { name: 'Add Pokémon' }).first().click();
 	const picker = page.getByRole('dialog', { name: 'Add Pokémon to Pre-Badge 1' });
 	await picker.getByRole('button', { name: 'Paste list' }).click();
-	await picker.getByLabel(/Names or dex numbers/).fill('Bulbasaur, Charmander, Squirtle');
+	await picker.getByLabel(/Names or dex numbers/).fill('Squirtle, Bulbasaur, Charmander');
 	await picker.getByRole('button', { name: 'Add 3 Pokémon' }).click();
 	await page.getByRole('button', { name: 'Bulbasaur' }).waitFor();
 	await page.getByRole('button', { name: 'Charmander' }).waitFor();
 	await page.getByRole('button', { name: 'Squirtle' }).waitFor();
 	remember('pokemon can be bulk-added from a pasted list');
+
+	const tileOrder = await page
+		.locator('button[data-status]')
+		.evaluateAll((nodes) => nodes.map((node) => node.getAttribute('aria-label')));
+	if (tileOrder.join(',') !== 'Bulbasaur,Charmander,Squirtle') {
+		throw new Error(`oak section is not sorted by dex: ${tileOrder.join(',')}`);
+	}
+	remember('oak entries display in national dex order');
 
 	await page.getByRole('button', { name: 'Add Pokémon' }).nth(1).click();
 	const secondPicker = page.getByRole('dialog', { name: 'Add Pokémon to Pre-Badge 2' });
