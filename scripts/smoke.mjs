@@ -334,6 +334,30 @@ try {
 		return (entry?.gameIds ?? []).length === 2;
 	});
 	remember('a pokemon can be available in multiple games');
+
+	const section2 = page.locator('section').filter({ hasText: 'Pre-Badge 2' }).first();
+	await section2.getByRole('button', { name: 'Add Pokémon' }).click();
+	const section2Picker = page.getByRole('dialog', { name: 'Add Pokémon to Pre-Badge 2' });
+	await section2Picker.getByRole('button', { name: 'Paste list' }).click();
+	await section2Picker.getByLabel(/Names or dex numbers/).fill('Rattata');
+	await section2Picker.getByRole('button', { name: 'Add 1 Pokémon' }).click();
+	await page.getByRole('button', { name: 'Rattata' }).waitFor();
+
+	await section2.getByRole('button', { name: 'Select tiles' }).click();
+	await section2.getByRole('button', { name: 'Select all' }).click();
+	await section2.getByRole('button', { name: 'Remove selected' }).click();
+	await page
+		.getByRole('dialog', { name: /Remove 2 Pokémon/ })
+		.getByRole('button', { name: 'Remove', exact: true })
+		.click();
+	await page.getByRole('button', { name: 'Pidgey' }).waitFor({ state: 'detached' });
+	const section2Count = await page.evaluate(() => {
+		const data = JSON.parse(localStorage.getItem('pkmn-tracker-data') ?? 'null');
+		return data?.generations?.[0]?.oak?.sections?.[1]?.entries?.length ?? -1;
+	});
+	if (section2Count !== 0) throw new Error('bulk remove did not clear the section');
+	remember('pokemon can be bulk-removed from a section');
+
 	await page.getByRole('button', { name: 'Editing' }).click();
 
 	await page.getByRole('button', { name: 'Bulbasaur' }).click();

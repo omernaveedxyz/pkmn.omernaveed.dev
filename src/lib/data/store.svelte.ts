@@ -640,10 +640,15 @@ class TrackerStore {
 	}
 
 	deleteOakEntry(genId: string, sectionId: string, entryId: string): void {
+		this.deleteOakEntries(genId, sectionId, [entryId]);
+	}
+
+	deleteOakEntries(genId: string, sectionId: string, entryIds: string[]): void {
 		const generation = this.getGeneration(genId);
 		const section = this.getOakSection(genId, sectionId);
-		if (!generation || !section) return;
-		section.entries = section.entries.filter((entry) => entry.id !== entryId);
+		if (!generation || !section || entryIds.length === 0) return;
+		const ids = new Set(entryIds);
+		section.entries = section.entries.filter((entry) => !ids.has(entry.id));
 		this.refreshOakSectionCompletion(generation, section);
 		this.save();
 	}

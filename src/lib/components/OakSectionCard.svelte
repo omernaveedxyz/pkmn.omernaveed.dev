@@ -40,6 +40,8 @@
 
 	const gameChipClass =
 		'rounded-full border border-slate-300 bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-700 transition-colors hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800';
+	const removeChipClass =
+		'rounded-full border border-rose-300 bg-white px-2 py-0.5 text-[11px] font-semibold text-rose-600 transition-colors hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-rose-800 dark:bg-slate-900 dark:text-rose-400 dark:hover:bg-rose-950/40';
 
 	$effect(() => {
 		if (!ui.editMode) {
@@ -82,6 +84,21 @@
 		if (selectedIds.length === 0) return;
 		tracker.clearOakEntriesGames(genId, section.id, selectedIds);
 		toast.push(`${selectedIds.length} Pokémon set to Any game.`);
+		selectedIds = [];
+		selecting = false;
+	}
+
+	async function removeSelected() {
+		if (selectedIds.length === 0) return;
+		const count = selectedIds.length;
+		const ok = await confirmDialog.ask({
+			title: `Remove ${count} Pokémon?`,
+			message: `They will be removed from ${section.name}. If the section was complete, its changelog entry is removed.`,
+			confirmLabel: 'Remove'
+		});
+		if (!ok) return;
+		tracker.deleteOakEntries(genId, section.id, selectedIds);
+		toast.push(`${count} Pokémon removed.`);
 		selectedIds = [];
 		selecting = false;
 	}
@@ -215,6 +232,14 @@
 								title="Clear games (Any game)"
 							>
 								Any game
+							</button>
+							<button
+								type="button"
+								class={removeChipClass}
+								onclick={removeSelected}
+								disabled={selectedIds.length === 0}
+							>
+								Remove selected
 							</button>
 							<button
 								type="button"
