@@ -606,6 +606,21 @@ class TrackerStore {
 		this.save();
 	}
 
+	setOakEntriesGame(
+		genId: string,
+		sectionId: string,
+		entryIds: string[],
+		gameId: string | undefined
+	): void {
+		const section = this.getOakSection(genId, sectionId);
+		if (!section || entryIds.length === 0) return;
+		const ids = new Set(entryIds);
+		for (const entry of section.entries) {
+			if (ids.has(entry.id)) entry.gameId = gameId;
+		}
+		this.save();
+	}
+
 	deleteOakEntry(genId: string, sectionId: string, entryId: string): void {
 		const generation = this.getGeneration(genId);
 		const section = this.getOakSection(genId, sectionId);

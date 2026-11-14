@@ -195,13 +195,32 @@ try {
 	await page.getByRole('button', { name: 'Add Pokémon' }).nth(1).click();
 	const secondPicker = page.getByRole('dialog', { name: 'Add Pokémon to Pre-Badge 2' });
 	await secondPicker.getByLabel('Search Pokémon').fill('Bulbasaur');
-	await secondPicker.getByText('That Pokémon is already in the tracker.').waitFor();
+	const trackedResult = secondPicker.getByRole('button', { name: /Bulbasaur/ });
+	await trackedResult.waitFor();
+	if (!(await trackedResult.isDisabled())) {
+		throw new Error('already-tracked search result should be disabled');
+	}
+	await secondPicker.getByText('Added').first().waitFor();
 	await secondPicker.getByRole('button', { name: 'Paste list' }).click();
 	await secondPicker.getByLabel(/Names or dex numbers/).fill('Bulbasaur, Pidgey');
 	await secondPicker.getByText(/1 to add/).waitFor();
 	await secondPicker.getByRole('button', { name: 'Add 1 Pokémon' }).click();
 	await page.getByRole('button', { name: 'Pidgey' }).waitFor();
-	remember('picker hides pokemon already tracked elsewhere');
+	remember('picker grays out pokemon already tracked elsewhere');
+
+	const defaultGames = await page.evaluate(() => {
+		const data = JSON.parse(localStorage.getItem('pkmn-tracker-data') ?? 'null');
+		return (
+			data?.generations?.[0]?.oak?.sections?.[0]?.entries?.map(
+				/** @param {{ gameId?: string }} entry */
+				(entry) => entry.gameId
+			) ?? []
+		);
+	});
+	if (defaultGames.length !== 3 || defaultGames.some(Boolean)) {
+		throw new Error('new oak entries should start unassigned');
+	}
+	remember('new oak entries default to any game');
 
 	await page.getByRole('button', { name: 'Charmander' }).click();
 	const caughtStatus = await page
@@ -224,24 +243,38 @@ try {
 	remember('oak entries can be flagged as needing evolution');
 
 	await page.getByRole('button', { name: 'Edit', exact: true }).click();
-	const bulbasaurTile = page.getByRole('button', { name: 'Bulbasaur' }).locator('..');
-	const beforeGame = await page.evaluate(() => {
+	const section1 = page.locator('section').filter({ hasText: 'Pre-Badge 1' }).first();
+	await section1.getByRole('button', { name: 'Select tiles' }).click();
+	await section1.getByRole('button', { name: 'Select all' }).click();
+	await section1.getByRole('button', { name: 'Red', exact: true }).click();
+	await page.waitForFunction(() => {
 		const data = JSON.parse(localStorage.getItem('pkmn-tracker-data') ?? 'null');
-		return data?.generations?.[0]?.oak?.sections?.[0]?.entries?.find(
-			/** @param {{ name: string; gameId?: string }} entry */
-			(entry) => entry.name === 'Bulbasaur'
-		)?.gameId;
+		const entries = data?.generations?.[0]?.oak?.sections?.[0]?.entries ?? [];
+		return (
+			entries.length === 3 &&
+			entries.every(
+				/** @param {{ gameId?: string }} entry */
+				(entry) => entry.gameId && entry.gameId === entries[0].gameId
+			)
+		);
 	});
-	await bulbasaurTile.getByTitle(/click to change game/).click();
-	const afterGame = await page.evaluate(() => {
+	remember('games can be bulk-assigned within a section');
+
+	await section1.getByRole('button', { name: 'Select tiles' }).click();
+	await section1.getByRole('button', { name: 'Select all' }).click();
+	await section1.getByRole('button', { name: 'Any game', exact: true }).click();
+	await page.waitForFunction(() => {
 		const data = JSON.parse(localStorage.getItem('pkmn-tracker-data') ?? 'null');
-		return data?.generations?.[0]?.oak?.sections?.[0]?.entries?.find(
-			/** @param {{ name: string; gameId?: string }} entry */
-			(entry) => entry.name === 'Bulbasaur'
-		)?.gameId;
+		const entries = data?.generations?.[0]?.oak?.sections?.[0]?.entries ?? [];
+		return (
+			entries.length === 3 &&
+			entries.every(
+				/** @param {{ gameId?: string }} entry */
+				(entry) => !entry.gameId
+			)
+		);
 	});
-	if (beforeGame === afterGame) throw new Error('oak entry game did not change');
-	remember('oak entries can be assigned to a different game');
+	remember('bulk assignment can reset entries to any game');
 	await page.getByRole('button', { name: 'Editing' }).click();
 
 	await page.getByRole('button', { name: 'Bulbasaur' }).click();

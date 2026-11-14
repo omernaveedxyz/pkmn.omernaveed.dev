@@ -14,12 +14,32 @@
 		entry: OakEntry;
 		games: Game[];
 		editable: boolean;
+		selecting?: boolean;
+		selected?: boolean;
+		onselect?: () => void;
 	}
 
-	let { genId, sectionId, entry, games, editable }: Props = $props();
+	let {
+		genId,
+		sectionId,
+		entry,
+		games,
+		editable,
+		selecting = false,
+		selected = false,
+		onselect
+	}: Props = $props();
 
 	let status = $derived(entry.status);
 	let game = $derived(games.find((candidate) => candidate.id === entry.gameId));
+
+	function handleClick() {
+		if (selecting) {
+			onselect?.();
+			return;
+		}
+		cycleStatus();
+	}
 
 	function cycleStatus() {
 		tracker.setOakEntryStatus(genId, sectionId, entry.id, status === 'caught' ? 'todo' : 'caught');
@@ -30,7 +50,7 @@
 	}
 
 	function cycleGame() {
-		if (!editable) return;
+		if (!editable || selecting) return;
 		const options: Array<string | undefined> = [undefined, ...games.map((candidate) => candidate.id)];
 		const index = options.indexOf(entry.gameId);
 		tracker.setOakEntryGame(genId, sectionId, entry.id, options[(index + 1) % options.length]);
@@ -54,16 +74,22 @@
 <div class="group relative">
 	<button
 		type="button"
-		onclick={cycleStatus}
-		aria-label={entry.name}
-		aria-pressed={status === 'caught'}
+		onclick={handleClick}
+		aria-label={selecting
+			? selected
+				? `Deselect ${entry.name}`
+				: `Select ${entry.name}`
+			: entry.name}
+		aria-pressed={selecting ? selected : status === 'caught'}
 		data-status={status}
-		class="relative flex w-full flex-col items-center gap-1 rounded-xl border p-2 pt-3 transition-colors {status ===
-		'caught'
-			? 'border-emerald-300 bg-emerald-50/70 dark:border-emerald-500/40 dark:bg-emerald-500/10'
-			: status === 'evolve'
-				? 'border-amber-300 bg-amber-50/60 dark:border-amber-500/40 dark:bg-amber-500/10'
-				: 'border-slate-200 bg-white hover:border-slate-300 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-slate-700'}"
+		data-selected={selected}
+		class="relative flex w-full flex-col items-center gap-1 rounded-xl border p-2 pt-3 transition-colors {selected
+			? 'border-sky-400 ring-2 ring-sky-400/60'
+			: status === 'caught'
+				? 'border-emerald-300 bg-emerald-50/70 dark:border-emerald-500/40 dark:bg-emerald-500/10'
+				: status === 'evolve'
+					? 'border-amber-300 bg-amber-50/60 dark:border-amber-500/40 dark:bg-amber-500/10'
+					: 'border-slate-200 bg-white hover:border-slate-300 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-slate-700'}"
 	>
 		<img
 			src={entry.dex > 0 ? spriteUrl(entry.dex) : pokeball}
@@ -96,50 +122,58 @@
 		{/if}
 	</button>
 
-	{#if game || editable}
-		{#if editable}
-			<button
-				type="button"
-				onclick={cycleGame}
-				class="absolute top-1 right-1 max-w-18 truncate rounded-full border border-slate-200 bg-white/90 px-1.5 py-0.5 text-[9px] font-bold tracking-wide text-slate-500 uppercase transition-colors hover:text-slate-800 dark:border-slate-700 dark:bg-slate-900/90 dark:text-slate-400 dark:hover:text-slate-200"
-				title={game ? `${game.title} — click to change game` : 'No game assigned — click to assign'}
-			>
-				{game ? shortGameLabel(game.title) : '—'}
-			</button>
-		{:else if game}
-			<span
-				class="absolute top-1 right-1 max-w-18 truncate rounded-full border border-slate-200 bg-white/90 px-1.5 py-0.5 text-[9px] font-bold tracking-wide text-slate-500 uppercase dark:border-slate-700 dark:bg-slate-900/90 dark:text-slate-400"
-				title={game.title}
-			>
-				{shortGameLabel(game.title)}
-			</span>
-		{/if}
-	{/if}
-
-	<div
-		class="absolute top-1 left-1 flex gap-0.5 opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100"
-	>
+	{#if editable && !selecting}
 		<button
 			type="button"
-			class="{iconButton} bg-white/90 {status === 'evolve'
-				? '!text-amber-600 dark:!text-amber-400'
-				: ''} dark:bg-slate-900/90"
-			onclick={toggleEvolve}
-			title="Toggle needs-evolution"
-			aria-label="Toggle needs-evolution"
+			onclick={cycleGame}
+			class="absolute top-1 right-1 max-w-18 truncate rounded-full border border-slate-200 bg-white/90 px-1.5 py-0.5 text-[9px] font-bold tracking-wide text-slate-500 uppercase transition-colors hover:text-slate-800 dark:border-slate-700 dark:bg-slate-900/90 dark:text-slate-400 dark:hover:text-slate-200"
+			title={game ? `${game.title} — click to change game` : 'Any game — click to assign'}
 		>
-			<ArrowUp class="size-3.5" />
+			{game ? shortGameLabel(game.title) : 'ANY'}
 		</button>
-		{#if editable}
+	{:else if game}
+		<span
+			class="absolute top-1 right-1 max-w-18 truncate rounded-full border border-slate-200 bg-white/90 px-1.5 py-0.5 text-[9px] font-bold tracking-wide text-slate-500 uppercase dark:border-slate-700 dark:bg-slate-900/90 dark:text-slate-400"
+			title={game.title}
+		>
+			{shortGameLabel(game.title)}
+		</span>
+	{/if}
+
+	{#if selecting}
+		<div
+			class="absolute top-1 left-1 flex size-5 items-center justify-center rounded-full border-2 {selected
+				? 'border-sky-500 bg-sky-500 text-white'
+				: 'border-slate-300 bg-white/90 dark:border-slate-600 dark:bg-slate-900/90'}"
+		>
+			{#if selected}<Check class="size-3" strokeWidth={3.5} />{/if}
+		</div>
+	{:else}
+		<div
+			class="absolute top-1 left-1 flex gap-0.5 opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100"
+		>
 			<button
 				type="button"
-				class="{iconButton} bg-white/90 hover:!text-rose-600 dark:bg-slate-900/90 dark:hover:!text-rose-400"
-				onclick={removeEntry}
-				title="Remove from section"
-				aria-label="Remove from section"
+				class="{iconButton} bg-white/90 {status === 'evolve'
+					? '!text-amber-600 dark:!text-amber-400'
+					: ''} dark:bg-slate-900/90"
+				onclick={toggleEvolve}
+				title="Toggle needs-evolution"
+				aria-label="Toggle needs-evolution"
 			>
-				<Trash2 class="size-3.5" />
+				<ArrowUp class="size-3.5" />
 			</button>
-		{/if}
-	</div>
+			{#if editable}
+				<button
+					type="button"
+					class="{iconButton} bg-white/90 hover:!text-rose-600 dark:bg-slate-900/90 dark:hover:!text-rose-400"
+					onclick={removeEntry}
+					title="Remove from section"
+					aria-label="Remove from section"
+				>
+					<Trash2 class="size-3.5" />
+				</button>
+			{/if}
+		</div>
+	{/if}
 </div>

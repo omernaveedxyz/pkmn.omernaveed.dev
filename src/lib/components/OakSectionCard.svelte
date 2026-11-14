@@ -1,10 +1,11 @@
 <script lang="ts">
 	import { ChevronDown, ChevronUp, Pencil, Plus, Trash2 } from '@lucide/svelte';
 	import type { Game, OakSection } from '#lib/types';
-	import { oakPercent, oakSectionCounts } from '#lib/data/oak';
+	import { oakPercent, oakSectionCounts, shortGameLabel } from '#lib/data/oak';
 	import { tracker } from '#lib/data/store.svelte';
 	import { confirmDialog } from '#lib/ui/confirm.svelte';
 	import { ui } from '#lib/ui/state.svelte';
+	import { toast } from '#lib/ui/toast.svelte';
 	import { btnSecondary, card, iconButton } from '#lib/ui/classes';
 	import OakPokemonPicker from './OakPokemonPicker.svelte';
 	import OakSectionForm from './OakSectionForm.svelte';
@@ -16,19 +17,59 @@
 		genId: string;
 		games: Game[];
 		accent: string;
-		focusGameId?: string;
 	}
 
-	let { section, genId, games, accent, focusGameId }: Props = $props();
+	let { section, genId, games, accent }: Props = $props();
 
 	let collapsed = $state(false);
 	let pickerOpen = $state(false);
 	let renameOpen = $state(false);
+	let selecting = $state(false);
+	let selectedIds = $state<string[]>([]);
 
 	let counts = $derived(oakSectionCounts(section));
 	let percent = $derived(oakPercent(counts));
 	let complete = $derived(counts.total > 0 && counts.caught === counts.total);
-	let focusGameLabel = $derived(games.find((game) => game.id === focusGameId)?.title);
+
+	const gameChipClass =
+		'rounded-full border border-slate-300 bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-700 transition-colors hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800';
+
+	$effect(() => {
+		if (!ui.editMode) {
+			selecting = false;
+			selectedIds = [];
+		}
+	});
+
+	function toggleSelecting() {
+		selecting = !selecting;
+		if (!selecting) selectedIds = [];
+	}
+
+	function toggleSelected(id: string) {
+		selectedIds = selectedIds.includes(id)
+			? selectedIds.filter((candidate) => candidate !== id)
+			: [...selectedIds, id];
+	}
+
+	function selectAll() {
+		selectedIds = section.entries.map((entry) => entry.id);
+	}
+
+	function clearSelection() {
+		selectedIds = [];
+	}
+
+	function assignSelected(gameId: string | undefined) {
+		if (selectedIds.length === 0) return;
+		tracker.setOakEntriesGame(genId, section.id, selectedIds, gameId);
+		const game = gameId ? games.find((candidate) => candidate.id === gameId) : undefined;
+		toast.push(
+			`${selectedIds.length} Pokémon assigned to ${game ? shortGameLabel(game.title) : 'Any game'}.`
+		);
+		selectedIds = [];
+		selecting = false;
+	}
 
 	async function removeSection() {
 		const ok = await confirmDialog.ask({
@@ -128,14 +169,69 @@
 	{#if !collapsed}
 		<div class="border-t border-slate-100 p-4 dark:border-slate-800">
 			{#if section.entries.length > 0}
+				{#if selecting && ui.editMode}
+					<div
+						class="mb-3 rounded-xl border border-sky-200 bg-sky-50/70 p-2 dark:border-sky-500/30 dark:bg-sky-500/10"
+					>
+						<div class="flex flex-wrap items-center gap-1.5">
+							<span class="mr-1 text-[11px] font-bold text-sky-900 dark:text-sky-200">
+								{selectedIds.length} selected
+							</span>
+							<button type="button" class={gameChipClass} onclick={selectAll}>Select all</button>
+							<button type="button" class={gameChipClass} onclick={clearSelection}>Clear</button>
+							<span class="mx-1 text-[11px] text-slate-500 dark:text-slate-400">Assign to</span>
+							<button
+								type="button"
+								class={gameChipClass}
+								onclick={() => assignSelected(undefined)}
+								disabled={selectedIds.length === 0}
+							>
+								Any game
+							</button>
+							{#each games as game (game.id)}
+								<button
+									type="button"
+									class={gameChipClass}
+									onclick={() => assignSelected(game.id)}
+									disabled={selectedIds.length === 0}
+								>
+									{shortGameLabel(game.title)}
+								</button>
+							{/each}
+							<button
+								type="button"
+								class="ml-auto text-[11px] font-semibold text-sky-800 underline underline-offset-2 dark:text-sky-300"
+								onclick={toggleSelecting}
+							>
+								Done
+							</button>
+						</div>
+					</div>
+				{/if}
 				<div class="grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-6 xl:grid-cols-8">
 					{#each section.entries as entry (entry.id)}
-						<OakTile {genId} sectionId={section.id} {entry} {games} editable={ui.editMode} />
+						<OakTile
+							{genId}
+							sectionId={section.id}
+							{entry}
+							{games}
+							editable={ui.editMode}
+							selecting={selecting && ui.editMode}
+							selected={selectedIds.includes(entry.id)}
+							onselect={() => toggleSelected(entry.id)}
+						/>
 					{/each}
 				</div>
-				<button type="button" class="{btnSecondary} mt-3" onclick={() => (pickerOpen = true)}>
-					<Plus class="size-4" /> Add Pokémon
-				</button>
+				<div class="mt-3 flex flex-wrap gap-2">
+					<button type="button" class={btnSecondary} onclick={() => (pickerOpen = true)}>
+						<Plus class="size-4" /> Add Pokémon
+					</button>
+					{#if ui.editMode && !selecting}
+						<button type="button" class={btnSecondary} onclick={toggleSelecting}>
+							Select tiles
+						</button>
+					{/if}
+				</div>
 			{:else}
 				<div class="flex flex-wrap items-center justify-between gap-2">
 					<p class="text-xs text-slate-500 dark:text-slate-400">
@@ -155,8 +251,6 @@
 		{genId}
 		sectionId={section.id}
 		sectionName={section.name}
-		{focusGameId}
-		{focusGameLabel}
 		onclose={() => (pickerOpen = false)}
 	/>
 {/if}

@@ -11,12 +11,10 @@
 		genId: string;
 		sectionId: string;
 		sectionName: string;
-		focusGameId?: string;
-		focusGameLabel?: string;
 		onclose: () => void;
 	}
 
-	let { genId, sectionId, sectionName, focusGameId, focusGameLabel, onclose }: Props = $props();
+	let { genId, sectionId, sectionName, onclose }: Props = $props();
 
 	let mode = $state<'search' | 'paste'>('search');
 	let query = $state('');
@@ -25,11 +23,7 @@
 	let oak = $derived(tracker.getGeneration(genId)?.oak);
 	let trackedKeys = $derived(oak ? oakTrackedKeys(oak) : new Set<string>());
 
-	let rawResults = $derived(searchPokedex(query, 48));
-	let searchResults = $derived(
-		rawResults.filter((entry) => !trackedKeys.has(`dex:${entry.dex}`)).slice(0, 24)
-	);
-	let allSearchResultsTracked = $derived(rawResults.length > 0 && searchResults.length === 0);
+	let searchResults = $derived(searchPokedex(query, 36));
 
 	type ParsedToken = { dex: number; name: string; custom: boolean; tracked: boolean };
 	let parsedTokens = $derived.by(() => {
@@ -54,7 +48,7 @@
 
 	function addOne(entry: PokedexEntry) {
 		const result = tracker.addOakEntries(genId, sectionId, [
-			{ dex: entry.dex, name: entry.name, gameId: focusGameId }
+			{ dex: entry.dex, name: entry.name }
 		]);
 		if (result.added > 0) toast.push(`${entry.name} added.`);
 		else toast.push(`${entry.name} is already in the tracker.`, 'info');
@@ -65,7 +59,7 @@
 		const result = tracker.addOakEntries(
 			genId,
 			sectionId,
-			addableTokens.map((token) => ({ dex: token.dex, name: token.name, gameId: focusGameId }))
+			addableTokens.map((token) => ({ dex: token.dex, name: token.name }))
 		);
 		const summary = [`${result.added} added`];
 		if (result.skipped > 0) summary.push(`${result.skipped} skipped`);
@@ -107,10 +101,15 @@
 		/>
 		<div class="mt-3 grid max-h-80 grid-cols-2 gap-1.5 overflow-y-auto pr-1 sm:grid-cols-3">
 			{#each searchResults as result (result.dex)}
+				{@const isTracked = trackedKeys.has(`dex:${result.dex}`)}
 				<button
 					type="button"
 					onclick={() => addOne(result)}
-					class="flex items-center gap-2 rounded-lg border border-slate-200 p-1.5 text-left transition-colors hover:border-slate-300 hover:bg-slate-50 dark:border-slate-800 dark:hover:border-slate-700 dark:hover:bg-slate-800/60"
+					disabled={isTracked}
+					title={isTracked ? 'Already in the tracker' : undefined}
+					class="flex items-center gap-2 rounded-lg border p-1.5 text-left transition-colors {isTracked
+						? 'cursor-not-allowed border-slate-200 opacity-45 grayscale dark:border-slate-800'
+						: 'border-slate-200 hover:border-slate-300 hover:bg-slate-50 dark:border-slate-800 dark:hover:border-slate-700 dark:hover:bg-slate-800/60'}"
 				>
 					<img
 						src={spriteUrl(result.dex)}
@@ -119,25 +118,21 @@
 						loading="lazy"
 					/>
 					<span class="min-w-0 flex-1 truncate text-xs font-medium">{result.name}</span>
-					<span class="pr-1 text-[10px] text-slate-400 tabular-nums">#{result.dex}</span>
+					{#if isTracked}
+						<span class="pr-1 text-[10px] font-semibold text-slate-400">Added</span>
+					{:else}
+						<span class="pr-1 text-[10px] text-slate-400 tabular-nums">#{result.dex}</span>
+					{/if}
 				</button>
 			{:else}
-				<div class="col-span-full py-6 text-center text-sm text-slate-500 dark:text-slate-400">
-					{#if allSearchResultsTracked}
-						<p>That Pokémon is already in the tracker.</p>
-						<p class="mt-1 text-xs">Search for a different species.</p>
-					{:else}
-						<p>No matches.</p>
-					{/if}
-				</div>
+				<p class="col-span-full py-6 text-center text-sm text-slate-500 dark:text-slate-400">
+					No matches.
+				</p>
 			{/each}
 		</div>
 		<p class="mt-2 text-[11px] text-slate-500 dark:text-slate-400">
 			Click a Pokémon to add it — the picker stays open for more. Pokémon already tracked in this
-			generation are hidden.
-			{#if focusGameLabel}
-				New entries are assigned to {focusGameLabel}.
-			{/if}
+			generation are grayed out and can't be selected.
 		</p>
 	{:else}
 		<label class={labelClass} for="oak-paste">Names or dex numbers — one per line or comma-separated</label>
@@ -157,9 +152,6 @@
 				{/if}
 				{#if customCount > 0}
 					· {customCount} custom name{customCount === 1 ? '' : 's'} (placeholder icon)
-				{/if}
-				{#if focusGameLabel}
-					· assigned to {focusGameLabel}
 				{/if}
 			{/if}
 		</p>

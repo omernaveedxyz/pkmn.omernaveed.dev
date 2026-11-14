@@ -28,15 +28,10 @@
 	let percent = $derived(counts ? oakPercent(counts) : 0);
 	let split = $derived(oak ? oakGameSplit(oak) : []);
 
-	let focusChoice = $state<string | undefined>(undefined);
-	let activeFocus = $derived(
-		focusChoice && games.some((game) => game.id === focusChoice) ? focusChoice : games[0]?.id
-	);
-
 	let addingSection = $state(false);
 
 	function gameLabel(gameId?: string): string {
-		if (!gameId) return 'Unassigned';
+		if (!gameId) return 'Any game';
 		const game = games.find((candidate) => candidate.id === gameId);
 		return game ? shortGameLabel(game.title) : 'Unknown';
 	}
@@ -161,30 +156,8 @@
 					<ProgressBar {percent} {accent} />
 				</div>
 
-				<div class="mt-4 flex flex-wrap items-center justify-between gap-3">
-					{#if games.length > 0}
-						<label
-							class="flex items-center gap-2 text-xs font-medium text-slate-600 dark:text-slate-300"
-						>
-							Catching in
-							<select
-								class="rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-semibold text-slate-800 outline-none focus:border-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-								value={activeFocus ?? ''}
-								onchange={(event) =>
-									(focusChoice = (event.currentTarget as HTMLSelectElement).value || undefined)}
-							>
-								{#each games as game (game.id)}
-									<option value={game.id}>{shortGameLabel(game.title)}</option>
-								{/each}
-							</select>
-						</label>
-					{:else}
-						<span class="text-xs text-slate-500 dark:text-slate-400">
-							Add a game to this generation to assign catches.
-						</span>
-					{/if}
-
-					{#if ui.editMode}
+				{#if ui.editMode}
+					<div class="mt-4 flex flex-wrap items-center justify-end gap-3">
 						<div class="flex flex-wrap gap-2">
 							<button type="button" class={btnSecondary} onclick={() => (addingSection = true)}>
 								<Plus class="size-4" /> Add section
@@ -193,24 +166,19 @@
 								Disable tracker
 							</button>
 						</div>
-					{/if}
-				</div>
+					</div>
+				{/if}
 
 				<p class="mt-3 text-[11px] text-slate-500 dark:text-slate-400">
-					Click a Pokémon to toggle caught. Use the arrow on a tile to flag it as waiting to evolve;
-					edit mode lets you assign games and remove entries.
+					Click a Pokémon to toggle caught. Use the arrow on a tile to flag it as waiting to evolve.
+					New entries start as <span class="font-semibold">Any game</span> — in edit mode, assign a game
+					from the tile badge or select tiles in a section and assign them in bulk.
 				</p>
 			</div>
 
 			<div class="space-y-3">
 				{#each oak.sections as section (section.id)}
-					<OakSectionCard
-						{section}
-						genId={generation.id}
-						{games}
-						{accent}
-						focusGameId={activeFocus}
-					/>
+					<OakSectionCard {section} genId={generation.id} {games} {accent} />
 				{/each}
 
 				{#if oak.sections.length === 0}

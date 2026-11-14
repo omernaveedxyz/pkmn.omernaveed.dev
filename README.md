@@ -61,11 +61,12 @@ pnpm dev             # http://localhost:5173
   `Pre-Elite Four` + `Post-Game`) or a blank start; sections are renamable and reorderable.
 - Add Pokémon to a section with the searchable picker (bundled national-dex names, sprites from
   the PokeAPI CDN) or by pasting a list of names/dex numbers. Pokémon already tracked anywhere in
-  the generation are hidden from the picker and skipped on paste; unknown names become custom
-  entries with a Poké Ball placeholder.
+  the generation are grayed out and unselectable in the picker, and skipped on paste; unknown names
+  become custom entries with a Poké Ball placeholder.
 - Click a tile to toggle `caught`; use the hover arrow to flag `needs evolution` (amber). Edit mode
-  assigns each entry to a game (badge click cycles), renames/reorders/deletes sections, and
-  removes entries. New entries inherit the "Catching in" game selected at the top.
+  assigns each entry to a game (badge click cycles) or bulk-selects tiles in a section and assigns
+  them all at once. New entries start as **Any game**; `Any game` also resets an assignment.
+  Renaming/reordering/deleting sections and removing entries happen in edit mode.
 - Completing every entry in a section writes a changelog entry
   ("Completed Pre-Badge 2 of the Professor Oak Challenge in Generation 1"); un-completing a section
   removes it. Oak progress is tracked separately from the main checklist percentage.

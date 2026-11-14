@@ -18,7 +18,7 @@
 	let split = $derived(oak ? oakGameSplit(oak) : []);
 
 	function gameLabel(gameId?: string): string {
-		if (!gameId) return 'Unassigned';
+		if (!gameId) return 'Any game';
 		const game = generation.games.find((candidate) => candidate.id === gameId);
 		return game ? shortGameLabel(game.title) : 'Unknown';
 	}

@@ -57,6 +57,20 @@ try {
 	await page.waitForTimeout(500);
 	await page.screenshot({ path: `${OUT}/02-oak-section-grid.png`, fullPage: true });
 
+	await page.getByRole('button', { name: 'Add Pokémon' }).first().click();
+	const qaPicker = page.getByRole('dialog', { name: 'Add Pokémon to Pre-Badge 1' });
+	await qaPicker.getByLabel('Search Pokémon').fill('Bulbasaur');
+	await qaPicker.getByText('Added').first().waitFor();
+	await page.screenshot({ path: `${OUT}/04-picker-grayscale.png` });
+	await qaPicker.getByRole('button', { name: 'Done' }).click();
+
+	await page.getByRole('button', { name: 'Edit', exact: true }).click();
+	const qaSection = page.locator('section').filter({ hasText: 'Pre-Badge 1' }).first();
+	await qaSection.getByRole('button', { name: 'Select tiles' }).click();
+	await qaSection.getByRole('button', { name: 'Select all' }).click();
+	await page.waitForTimeout(300);
+	await page.screenshot({ path: `${OUT}/05-bulk-assign.png` });
+
 	await page.getByRole('button', { name: 'Switch to dark theme' }).click();
 	await page.waitForTimeout(400);
 	await page.screenshot({ path: `${OUT}/03-oak-section-grid-dark.png`, fullPage: true });
