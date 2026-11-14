@@ -351,6 +351,16 @@ try {
 		return (entry?.gameIds ?? []).length === 2;
 	});
 	remember('a pokemon can be available in multiple games');
+	const gameBadge = page.getByRole('button', { name: 'Bulbasaur' }).locator('..').getByTitle(/^Games:/);
+	const badgeText = (await gameBadge.textContent())?.trim();
+	const badgeTitle = await gameBadge.getAttribute('title');
+	if (
+		badgeText !== 'Blue + Red' ||
+		!(badgeTitle ?? '').includes('Pokémon Blue Version, Pokémon Red Version')
+	) {
+		throw new Error(`selected games are not sorted alphabetically: ${badgeText} / ${badgeTitle}`);
+	}
+	remember('selected games display alphabetically');
 
 	const section2 = page.locator('section').filter({ hasText: 'Pre-Badge 2' }).first();
 	await section2.getByRole('button', { name: 'Add Pokémon' }).click();

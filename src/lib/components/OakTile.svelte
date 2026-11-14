@@ -2,7 +2,7 @@
 	import { ArrowUp, Check, Trash2 } from '@lucide/svelte';
 	import type { Game, OakEntry } from '#lib/types';
 	import { spriteUrl } from '#lib/data/pokedex';
-	import { shortGameLabel } from '#lib/data/oak';
+	import { shortGameLabel, sortGamesByLabel } from '#lib/data/oak';
 	import { tracker } from '#lib/data/store.svelte';
 	import { confirmDialog } from '#lib/ui/confirm.svelte';
 	import { iconButton } from '#lib/ui/classes';
@@ -36,9 +36,11 @@
 	let status = $derived(entry.status);
 	let gamesOpen = $state(false);
 	let entryGames = $derived(
-		(entry.gameIds ?? [])
-			.map((id) => games.find((candidate) => candidate.id === id))
-			.filter((candidate): candidate is Game => Boolean(candidate))
+		sortGamesByLabel(
+			(entry.gameIds ?? [])
+				.map((id) => games.find((candidate) => candidate.id === id))
+				.filter((candidate): candidate is Game => Boolean(candidate))
+		)
 	);
 	let gamesLabel = $derived(entryGames.map((game) => shortGameLabel(game.title)).join(' + '));
 	let gamesTitle = $derived(

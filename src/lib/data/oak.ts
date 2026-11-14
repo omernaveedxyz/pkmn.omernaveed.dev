@@ -1,4 +1,4 @@
-import type { OakChallenge, OakEntry, OakSection } from '../types';
+import type { Game, OakChallenge, OakEntry, OakSection } from '../types';
 
 export interface OakCounts {
 	total: number;
@@ -130,4 +130,15 @@ export function shortGameLabel(title: string): string {
 		.replace(/^Pokémon\s+/i, '')
 		.replace(/\s+Version(?=\s|$)/i, '')
 		.trim();
+}
+
+/** Games ordered alphabetically by their short display label. */
+export function sortGamesByLabel(games: Game[]): Game[] {
+	return [...games].sort((a, b) => {
+		const labelA = shortGameLabel(a.title);
+		const labelB = shortGameLabel(b.title);
+		return (
+			labelA.localeCompare(labelB, undefined, { sensitivity: 'base' }) || a.title.localeCompare(b.title)
+		);
+	});
 }

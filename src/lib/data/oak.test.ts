@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { OakChallenge, OakEntry, OakSection } from '../types';
+import type { Game, OakChallenge, OakEntry, OakSection } from '../types';
 import {
 	isSectionComplete,
 	oakCounts,
@@ -10,6 +10,7 @@ import {
 	oakTemplateSections,
 	oakTrackedKeys,
 	shortGameLabel,
+	sortGamesByLabel,
 	sortOakEntries
 } from './oak';
 
@@ -152,5 +153,40 @@ describe('oakProgressColor', () => {
 		expect(oakProgressColor(50.1)).toBe('#eab308');
 		expect(oakProgressColor(99.9)).toBe('#eab308');
 		expect(oakProgressColor(100)).toBe('#10b981');
+	});
+});
+
+function game(id: string, title: string): Game {
+	return {
+		id,
+		order: 1,
+		title,
+		language: 'ENG',
+		role: '',
+		goal: '',
+		checklist: [],
+		references: [],
+		memories: []
+	};
+}
+
+describe('sortGamesByLabel', () => {
+	it('orders games alphabetically by their short labels', () => {
+		const games = [
+			game('y', 'Pokémon Yellow Version'),
+			game('b', 'Pokémon Blue Version'),
+			game('bj', 'Pokémon Blue Version (JPN)'),
+			game('r', 'Pokémon Red Version'),
+			game('s', 'Pokémon Stadium'),
+			game('sj', 'Pokémon Stadium (JPN)')
+		];
+		expect(sortGamesByLabel(games).map((entry) => entry.id)).toEqual([
+			'b',
+			'bj',
+			'r',
+			's',
+			'sj',
+			'y'
+		]);
 	});
 });
