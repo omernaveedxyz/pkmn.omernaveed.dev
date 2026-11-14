@@ -76,15 +76,27 @@ Both `sample/` and `data-backup/` are gitignored — they never ship.
 
 ## Deployment (Cloudflare Pages)
 
-The app is a fully static build — `build/` is the output directory.
+The app is a fully static build — `build/` is the output directory. The Pages project
+`pkmn-tracker` already exists on the owner's Cloudflare account.
+
+```sh
+npm run deploy   # build + upload build/ to Cloudflare Pages
+```
+
+Or connect the repository in the Cloudflare dashboard for automatic deploys:
 
 1. Push this repo to a **private** GitHub repository.
-2. In Cloudflare → Workers & Pages → Create → Pages → connect the repository.
+2. Cloudflare → Workers & Pages → Pages → connect the repository.
    - Framework preset: SvelteKit
    - Build command: `npm run build`
    - Build output directory: `build`
    - Node version: 20+ (Node 22/26 recommended)
-3. Add the custom domain `pkmn.omernaveed.dev` and point the DNS record through Cloudflare.
+3. Custom domain `pkmn.omernaveed.dev` — the domain is attached to the Pages project, but the
+   DNS record must exist in the `omernaveed.dev` zone:
+   - Type: `CNAME`
+   - Name: `pkmn`
+   - Target: `pkmn-tracker.pages.dev`
+   - Proxy: enabled
 4. Every push to the production branch rebuilds and deploys. `static/_redirects` rewrites all
    unknown routes to the app shell (SPA routing for `/gen/...` URLs).
 

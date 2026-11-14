@@ -26,6 +26,3 @@ vite.config.ts.timestamp-*
 /sample/
 /data-backup/
 /screenshots/
-
-.dev.vars*
-!.dev.vars.example
