@@ -99,17 +99,28 @@ try {
 	await page.getByRole('button', { name: /^Mark "Collect every item in the region" as not done$/ }).waitFor();
 	remember('item toggles to done');
 
+	const itemRow = page
+		.locator('[id^="item-"]')
+		.filter({ hasText: 'Collect every item in the region' })
+		.first();
+	await itemRow.getByTitle('Edit completion date').click();
+	await itemRow.locator('input[type="date"]').fill('2026-10-04');
+	await itemRow.getByText('Oct 4, 2026').waitFor();
+	remember('completion date can be edited');
+
 	const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('pkmn-tracker-data') ?? 'null'));
 	if (!stored) throw new Error('nothing was persisted to localStorage');
 	remember('state persisted to localStorage');
 
 	await page.reload();
 	await page.getByRole('button', { name: /^Mark "Collect every item in the region" as not done$/ }).waitFor();
-	remember('completion survives reload');
+	await page.getByText('Oct 4, 2026').waitFor();
+	remember('completion and edited date survive reload');
 
 	await page.getByRole('link', { name: /Changelog/ }).click();
 	await page.getByText('Completed Collect every item in the region in Example Game A').waitFor();
-	remember('changelog auto-entry created');
+	await page.getByText('Oct 4, 2026').first().waitFor();
+	remember('changelog auto-entry created and follows the edited date');
 
 	console.log('\nchangelog editing + deferred state');
 	await page.goto(BASE);

@@ -292,6 +292,21 @@ class TrackerStore {
 		this.save();
 	}
 
+	/** Change when an item was completed; keeps its auto changelog entry in sync. */
+	setItemCompletionDate(genId: string, gameId: string, itemId: string, date: string | null): void {
+		const game = this.getGame(genId, gameId);
+		if (!game) return;
+		const item = findItem(game.checklist, itemId);
+		if (!item) return;
+		item.completedAt = date ?? undefined;
+		if (date) {
+			for (const entry of this.data.changelog) {
+				if (entry.auto && entry.itemId === item.id) entry.date = date;
+			}
+		}
+		this.save();
+	}
+
 	private logCompletion(game: Game, item: ChecklistItem, date: string): void {
 		const exists = this.data.changelog.some(
 			(entry) => entry.auto && entry.itemId === item.id
@@ -371,6 +386,12 @@ class TrackerStore {
 		const entry = this.data.changelog.find((candidate) => candidate.id === id);
 		if (!entry) return;
 		Object.assign(entry, patch);
+		// Keep a linked task's completion date consistent when an auto entry moves.
+		if (patch.date && entry.auto && entry.itemId && entry.gameId) {
+			const game = this.locateGame(entry.gameId)?.game;
+			const item = game ? findItem(game.checklist, entry.itemId) : undefined;
+			if (item && item.state === 'done') item.completedAt = patch.date;
+		}
 		this.save();
 	}
 

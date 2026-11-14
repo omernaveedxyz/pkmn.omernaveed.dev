@@ -54,6 +54,8 @@ pnpm dev             # http://localhost:5173
   completion percentages.
 - Groups roll up their leaves; completion counts **leaves only**.
 - Ticking an item creates a changelog entry and records the date. Unticking removes the auto entry.
+- Click a completed item's date (or the subtle calendar icon on undated completed items) to edit it;
+  the linked auto changelog entry moves with it.
 - Playtime can be logged per milestone (e.g. `53H 56M` cumulative); the game total uses the manual
   override or the latest milestone.
 

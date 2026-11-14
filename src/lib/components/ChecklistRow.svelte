@@ -1,5 +1,6 @@
 <script lang="ts">
 	import {
+		CalendarDays,
 		Check,
 		ChevronDown,
 		ChevronUp,
@@ -13,7 +14,7 @@
 	} from '@lucide/svelte';
 	import type { ChecklistItem } from '#lib/types';
 	import { displayState } from '#lib/data/completion';
-	import { formatDate, formatPlaytime, parsePlaytime } from '#lib/data/dates';
+	import { formatDate, formatPlaytime, parsePlaytime, todayISO } from '#lib/data/dates';
 	import { tracker } from '#lib/data/store.svelte';
 	import { toast } from '#lib/ui/toast.svelte';
 	import { iconButton } from '#lib/ui/classes';
@@ -52,6 +53,8 @@
 
 	let editingTime = $state(false);
 	let timeInput = $state('');
+	let editingDate = $state(false);
+	let dateInput = $state('');
 
 	function toggle() {
 		tracker.toggleItem(genId, gameId, item.id);
@@ -74,6 +77,19 @@
 		}
 		tracker.setItemPlaytime(genId, gameId, item.id, parsed);
 		editingTime = false;
+	}
+
+	function startDateEdit() {
+		dateInput = item.completedAt ?? todayISO();
+		editingDate = true;
+	}
+
+	function onDateInput(event: Event) {
+		dateInput = (event.currentTarget as HTMLInputElement).value;
+		if (/^\d{4}-\d{2}-\d{2}$/.test(dateInput)) {
+			tracker.setItemCompletionDate(genId, gameId, item.id, dateInput);
+			editingDate = false;
+		}
 	}
 </script>
 
@@ -128,10 +144,38 @@
 					>
 				{/if}
 
-				{#if done && item.completedAt}
-					<span class="text-[10px] text-slate-400 dark:text-slate-500"
-						>{formatDate(item.completedAt)}</span
-					>
+				{#if done && isLeaf}
+					{#if editingDate}
+						<input
+							type="date"
+							class="rounded-md border border-slate-300 bg-white px-1 py-0.5 text-[11px] text-slate-700 outline-none focus:border-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+							bind:value={dateInput}
+							oninput={onDateInput}
+							onkeydown={(event) => {
+								if (event.key === 'Escape') editingDate = false;
+							}}
+							autofocus
+						/>
+					{:else if item.completedAt}
+						<button
+							type="button"
+							onclick={startDateEdit}
+							class="rounded px-0.5 text-[10px] text-slate-400 transition-colors hover:text-slate-700 hover:underline dark:text-slate-500 dark:hover:text-slate-200"
+							title="Edit completion date"
+						>
+							{formatDate(item.completedAt)}
+						</button>
+					{:else}
+						<button
+							type="button"
+							onclick={startDateEdit}
+							class="inline-flex items-center rounded p-0.5 text-slate-300 transition-all hover:text-slate-600 sm:opacity-0 sm:group-hover:opacity-100 dark:text-slate-600 dark:hover:text-slate-300"
+							title="Set completion date"
+							aria-label="Set completion date"
+						>
+							<CalendarDays class="size-3.5" />
+						</button>
+					{/if}
 				{/if}
 
 				{#if done && isLeaf}
