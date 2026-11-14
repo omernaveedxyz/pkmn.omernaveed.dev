@@ -228,10 +228,37 @@ try {
 	await page.locator('img[src^="blob:"]').first().waitFor();
 	remember('image memory attached to a game');
 
+	await page.getByRole('button', { name: 'Add memory' }).click();
+	const secondDialog = page.getByRole('dialog', { name: 'Add memory' });
+	await secondDialog.locator('input[type="file"]').setInputFiles({
+		name: 'diploma.png',
+		mimeType: 'image/png',
+		buffer: tinyPng
+	});
+	await secondDialog.getByLabel('Caption').fill('Diploma');
+	await secondDialog.getByRole('button', { name: 'Add memory' }).click();
+	await page.getByText('Diploma').waitFor();
+	remember('multiple memories can be attached');
+
 	await page.reload();
 	await page.getByText('Elite Four team').waitFor();
+	await page.getByText('Diploma').waitFor();
 	await page.locator('img[src^="blob:"]').first().waitFor();
-	remember('memory image survives reload');
+	remember('memory images survive reload');
+
+	await page.getByRole('button', { name: 'Edit', exact: true }).click();
+	await page.getByTitle('Move memory earlier').nth(1).click();
+	await page.waitForFunction(() => {
+		const data = JSON.parse(localStorage.getItem('pkmn-tracker-data') ?? 'null');
+		const captions =
+			data?.generations?.[0]?.games?.[0]?.memories?.map(
+				/** @param {{ caption: string }} memory */
+				(memory) => memory.caption
+			) ?? [];
+		return captions[0] === 'Diploma' && captions[1] === 'Elite Four team';
+	});
+	remember('memories can be reordered');
+	await page.getByRole('button', { name: 'Editing' }).click();
 
 	console.log('\ngame icon');
 	await page.getByRole('button', { name: 'Edit', exact: true }).click();
@@ -256,8 +283,8 @@ try {
 	]);
 	const backupPath = await mediaDownload.path();
 	const backup = JSON.parse(readFileSync(backupPath, 'utf8'));
-	if (!Array.isArray(backup.media) || backup.media.length !== 1) {
-		throw new Error('backup did not include the memory image');
+	if (!Array.isArray(backup.media) || backup.media.length !== 2) {
+		throw new Error('backup did not include the memory images');
 	}
 	remember('backup includes memory images');
 
@@ -273,8 +300,19 @@ try {
 	await page.getByRole('link', { name: 'Generation 1' }).click();
 	await page.getByRole('link', { name: /Pokémon Red Version/ }).click();
 	await page.getByText('Elite Four team').waitFor();
+	await page.getByText('Diploma').waitFor();
 	await page.locator('img[src^="blob:"]').first().waitFor();
-	remember('backup restores memory images');
+	const restoredOrder = await page.evaluate(() => {
+		const data = JSON.parse(localStorage.getItem('pkmn-tracker-data') ?? 'null');
+		return data.generations[0].games[0].memories.map(
+			/** @param {{ caption: string }} memory */
+			(memory) => memory.caption
+		);
+	});
+	if (restoredOrder[0] !== 'Diploma' || restoredOrder[1] !== 'Elite Four team') {
+		throw new Error('memory order was not preserved by the backup');
+	}
+	remember('backup restores memory images and their order');
 
 	await page.getByRole('button', { name: 'Elite Four team' }).click();
 	const viewer = page.getByRole('dialog', { name: 'Elite Four team' });

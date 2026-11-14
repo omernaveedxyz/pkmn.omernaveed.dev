@@ -500,6 +500,15 @@ class TrackerStore {
 		void deleteImages([memoryId]);
 	}
 
+	moveMemory(genId: string, gameId: string, memoryId: string, direction: -1 | 1): void {
+		const game = this.getGame(genId, gameId);
+		if (!game) return;
+		const index = game.memories.findIndex((memory) => memory.id === memoryId);
+		if (index === -1) return;
+		game.memories = moveEntry(game.memories, index, direction);
+		this.save();
+	}
+
 	// --------------------------------------------------------------- changelog
 
 	addEntry(text: string, date = todayISO()): ChangelogEntry | null {

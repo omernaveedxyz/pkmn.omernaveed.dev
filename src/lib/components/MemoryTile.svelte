@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { ImageOff, Pencil, Trash2 } from '@lucide/svelte';
+	import { ChevronDown, ChevronUp, ImageOff, Pencil, Trash2 } from '@lucide/svelte';
 	import { onMount } from 'svelte';
 	import type { Memory } from '#lib/types';
 	import { formatDate } from '#lib/data/dates';
@@ -12,9 +12,10 @@
 		onopen: () => void;
 		onedit: () => void;
 		ondelete: () => void;
+		onmove: (direction: -1 | 1) => void;
 	}
 
-	let { memory, editable, onopen, onedit, ondelete }: Props = $props();
+	let { memory, editable, onopen, onedit, ondelete, onmove }: Props = $props();
 
 	let url = $state<string | null>(null);
 	let status = $state<'loading' | 'ready' | 'missing'>('loading');
@@ -75,8 +76,14 @@
 
 	{#if editable}
 		<div
-			class="absolute top-1.5 right-1.5 flex gap-0.5 rounded-md bg-white/90 p-0.5 opacity-0 transition-opacity group-hover:opacity-100 dark:bg-slate-900/90"
+			class="absolute top-1.5 right-1.5 flex gap-0.5 rounded-md bg-white/90 p-0.5 opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 dark:bg-slate-900/90"
 		>
+			<button type="button" class={iconButton} onclick={() => onmove(-1)} title="Move memory earlier">
+				<ChevronUp class="size-3.5" />
+			</button>
+			<button type="button" class={iconButton} onclick={() => onmove(1)} title="Move memory later">
+				<ChevronDown class="size-3.5" />
+			</button>
 			<button type="button" class={iconButton} onclick={onedit} title="Edit memory">
 				<Pencil class="size-3.5" />
 			</button>

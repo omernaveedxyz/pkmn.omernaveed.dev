@@ -56,7 +56,8 @@ pnpm dev             # http://localhost:5173
 ### Memories and icons
 
 - Each game has a **memories** gallery: upload screenshots/photos with a caption and date, view
-  them full-size, and edit or delete them in edit mode.
+  them full-size, edit or delete them in edit mode, and reorder them with the arrow controls.
+- Memories display in the order you arrange them (new images are appended), not by date.
 - Images are resized to 1600px and stored as WebP in this browser's **IndexedDB** (localStorage is
   only used for the tracker JSON). Uploaded game icons are stored the same way.
 - Every game's icon can be customised from its edit form: paste an image URL, enter a Pokédex

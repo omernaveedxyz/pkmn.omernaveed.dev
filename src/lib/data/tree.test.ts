@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ChecklistItem } from '../types';
-import { findItemPath, moveSibling, removeItem } from './tree';
+import { findItemPath, moveEntry, moveSibling, removeItem } from './tree';
 
 function item(id: string, children: ChecklistItem[] = []): ChecklistItem {
 	return { id, label: id, state: 'todo', children };
@@ -47,5 +47,14 @@ describe('findItemPath', () => {
 	it('returns ancestors through the item', () => {
 		expect(findItemPath(tree, 'a2x')?.map((entry) => entry.id)).toEqual(['a', 'a2', 'a2x']);
 		expect(findItemPath(tree, 'missing')).toBeNull();
+	});
+});
+
+describe('moveEntry', () => {
+	it('moves entries inside a plain list and clamps at the edges', () => {
+		expect(moveEntry(['a', 'b', 'c'], 0, 1)).toEqual(['b', 'a', 'c']);
+		expect(moveEntry(['a', 'b', 'c'], 2, -1)).toEqual(['a', 'c', 'b']);
+		expect(moveEntry(['a', 'b', 'c'], 0, -1)).toEqual(['a', 'b', 'c']);
+		expect(moveEntry(['a', 'b', 'c'], 2, 1)).toEqual(['a', 'b', 'c']);
 	});
 });

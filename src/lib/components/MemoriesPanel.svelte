@@ -20,11 +20,7 @@
 	let editing = $state<Memory | null>(null);
 	let viewing = $state<Memory | null>(null);
 
-	let memories = $derived(
-		[...game.memories].sort(
-			(a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt)
-		)
-	);
+	let memories = $derived(game.memories);
 
 	async function remove(memory: Memory) {
 		const ok = await confirmDialog.ask({
@@ -64,6 +60,7 @@
 					onopen={() => (viewing = memory)}
 					onedit={() => (editing = memory)}
 					ondelete={() => remove(memory)}
+					onmove={(direction) => tracker.moveMemory(genId, game.id, memory.id, direction)}
 				/>
 			{/each}
 		</div>
