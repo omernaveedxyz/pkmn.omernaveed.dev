@@ -17,7 +17,8 @@
 		editable: boolean;
 		selecting?: boolean;
 		selected?: boolean;
-		onselect?: () => void;
+		onselect?: (detail: number) => void;
+		onpaintstart?: (pointerType: string) => void;
 	}
 
 	let {
@@ -28,7 +29,8 @@
 		editable,
 		selecting = false,
 		selected = false,
-		onselect
+		onselect,
+		onpaintstart
 	}: Props = $props();
 
 	let status = $derived(entry.status);
@@ -43,9 +45,9 @@
 		entryGames.length > 0 ? entryGames.map((game) => game.title).join(', ') : 'Any game'
 	);
 
-	function handleClick() {
+	function handleClick(event: MouseEvent) {
 		if (selecting) {
-			onselect?.();
+			onselect?.(event.detail);
 			return;
 		}
 		cycleStatus();
@@ -74,10 +76,14 @@
 	}
 </script>
 
-<div class="group relative">
+<div class="group relative" data-oak-entry={entry.id}>
 	<button
 		type="button"
 		onclick={handleClick}
+		onpointerdown={(event) => {
+			if (!selecting || event.button !== 0) return;
+			onpaintstart?.(event.pointerType);
+		}}
 		aria-label={selecting
 			? selected
 				? `Deselect ${entry.name}`
@@ -92,12 +98,15 @@
 				? 'border-emerald-300 bg-emerald-50/70 dark:border-emerald-500/40 dark:bg-emerald-500/10'
 				: status === 'evolve'
 					? 'border-amber-300 bg-amber-50/60 dark:border-amber-500/40 dark:bg-amber-500/10'
-					: 'border-slate-200 bg-white hover:border-slate-300 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-slate-700'}"
+					: 'border-slate-200 bg-white hover:border-slate-300 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-slate-700'} {selecting
+			? 'cursor-crosshair'
+			: ''}"
 	>
 		<img
 			src={entry.dex > 0 ? spriteUrl(entry.dex) : pokeball}
 			alt=""
-			class="size-16 object-contain [image-rendering:pixelated]"
+			draggable="false"
+			class="pointer-events-none size-16 object-contain [image-rendering:pixelated]"
 			loading="lazy"
 			onerror={onSpriteError}
 		/>

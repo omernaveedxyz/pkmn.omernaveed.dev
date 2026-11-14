@@ -272,7 +272,24 @@ try {
 	await page.getByRole('button', { name: 'Edit', exact: true }).click();
 	const section1 = page.locator('section').filter({ hasText: 'Pre-Badge 1' }).first();
 	await section1.getByRole('button', { name: 'Select tiles' }).click();
-	await section1.getByRole('button', { name: 'Select all' }).click();
+	await section1.getByRole('button', { name: 'Select all' }).waitFor();
+
+	const dragStart = await page.getByRole('button', { name: /Bulbasaur/ }).boundingBox();
+	const dragEnd = await page.getByRole('button', { name: /Squirtle/ }).boundingBox();
+	if (!dragStart || !dragEnd) throw new Error('oak tiles are not visible for drag selection');
+	await page.mouse.move(dragStart.x + dragStart.width / 2, dragStart.y + dragStart.height / 2);
+	await page.mouse.down();
+	await page.mouse.move(dragEnd.x + dragEnd.width / 2, dragEnd.y + dragEnd.height / 2, {
+		steps: 8
+	});
+	await page.mouse.up();
+	await section1.getByText('3 selected').waitFor();
+	const statusAfterDrag = await page
+		.getByRole('button', { name: /Bulbasaur/ })
+		.getAttribute('data-status');
+	if (statusAfterDrag !== 'todo') throw new Error('drag selection changed caught status');
+	remember('dragging across tiles selects them');
+
 	await section1.getByRole('button', { name: 'Red', exact: true }).click();
 	await page.waitForFunction(() => {
 		const data = JSON.parse(localStorage.getItem('pkmn-tracker-data') ?? 'null');

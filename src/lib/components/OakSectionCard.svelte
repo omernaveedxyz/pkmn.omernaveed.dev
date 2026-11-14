@@ -32,6 +32,9 @@
 	let renameOpen = $state(false);
 	let selecting = $state(false);
 	let selectedIds = $state<string[]>([]);
+	let painting = $state(false);
+	let paintTo = $state(true);
+	let lastPointerType = $state('mouse');
 
 	let counts = $derived(oakSectionCounts(section));
 	let percent = $derived(oakPercent(counts));
@@ -48,11 +51,58 @@
 			selecting = false;
 			selectedIds = [];
 		}
+		if (!selecting) painting = false;
 	});
 
 	function toggleSelecting() {
 		selecting = !selecting;
-		if (!selecting) selectedIds = [];
+		if (!selecting) {
+			selectedIds = [];
+			painting = false;
+		}
+	}
+
+	function selectClick(id: string, detail: number) {
+		if (!selecting) return;
+		if (detail === 0 || lastPointerType === 'touch') toggleSelected(id);
+	}
+
+	function startPaint(id: string, pointerType: string) {
+		lastPointerType = pointerType;
+		if (!selecting) return;
+		if (pointerType !== 'mouse' && pointerType !== 'pen') {
+			painting = false;
+			return;
+		}
+		painting = true;
+		paintTo = !selectedIds.includes(id);
+		applyPaint(id);
+	}
+
+	function paintOver(id: string) {
+		if (painting) applyPaint(id);
+	}
+
+	function handlePaintMove(event: PointerEvent) {
+		if (!painting) return;
+		const target = event.target;
+		if (!(target instanceof Element)) return;
+		const tile = target.closest('[data-oak-entry]');
+		const id = tile?.getAttribute('data-oak-entry');
+		if (id) paintOver(id);
+	}
+
+	function applyPaint(id: string) {
+		const has = selectedIds.includes(id);
+		if (paintTo && !has) {
+			selectedIds = [...selectedIds, id];
+		} else if (!paintTo && has) {
+			selectedIds = selectedIds.filter((candidate) => candidate !== id);
+		}
+	}
+
+	function stopPainting() {
+		painting = false;
 	}
 
 	function toggleSelected(id: string) {
@@ -114,6 +164,8 @@
 		if (ok) tracker.deleteOakSection(genId, section.id);
 	}
 </script>
+
+<svelte:window onpointerup={stopPainting} onpointercancel={stopPainting} />
 
 <section
 	id="oak-{section.id}"
@@ -251,7 +303,12 @@
 						</div>
 					</div>
 				{/if}
-				<div class="grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-6 xl:grid-cols-8">
+				<div
+					class="grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-6 xl:grid-cols-8 {selecting
+						? 'select-none'
+						: ''}"
+					onpointermove={handlePaintMove}
+				>
 					{#each displayEntries as entry (entry.id)}
 						<OakTile
 							{genId}
@@ -261,7 +318,8 @@
 							editable={ui.editMode}
 							selecting={selecting && ui.editMode}
 							selected={selectedIds.includes(entry.id)}
-							onselect={() => toggleSelected(entry.id)}
+							onselect={(detail) => selectClick(entry.id, detail)}
+							onpaintstart={(pointerType) => startPaint(entry.id, pointerType)}
 						/>
 					{/each}
 				</div>
@@ -270,7 +328,12 @@
 						<Plus class="size-4" /> Add Pokémon
 					</button>
 					{#if ui.editMode && !selecting}
-						<button type="button" class={btnSecondary} onclick={toggleSelecting}>
+						<button
+							type="button"
+							class={btnSecondary}
+							onclick={toggleSelecting}
+							title="Click or drag across tiles to select"
+						>
 							Select tiles
 						</button>
 					{/if}
