@@ -548,9 +548,14 @@ class TrackerStore {
 	): { added: number; skipped: number } {
 		const generation = this.getGeneration(genId);
 		const section = this.getOakSection(genId, sectionId);
-		if (!generation || !section) return { added: 0, skipped: entries.length };
+		if (!generation?.oak || !section) return { added: 0, skipped: entries.length };
 
-		const seen = new Set(section.entries.map((entry) => oakEntryKey(entry)));
+		const seen = new Set<string>();
+		for (const existingSection of generation.oak.sections) {
+			for (const existingEntry of existingSection.entries) {
+				seen.add(oakEntryKey(existingEntry));
+			}
+		}
 		let added = 0;
 		let skipped = 0;
 

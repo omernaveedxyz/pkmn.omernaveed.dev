@@ -192,6 +192,17 @@ try {
 	await page.getByRole('button', { name: 'Squirtle' }).waitFor();
 	remember('pokemon can be bulk-added from a pasted list');
 
+	await page.getByRole('button', { name: 'Add Pokémon' }).nth(1).click();
+	const secondPicker = page.getByRole('dialog', { name: 'Add Pokémon to Pre-Badge 2' });
+	await secondPicker.getByLabel('Search Pokémon').fill('Bulbasaur');
+	await secondPicker.getByText('That Pokémon is already in the tracker.').waitFor();
+	await secondPicker.getByRole('button', { name: 'Paste list' }).click();
+	await secondPicker.getByLabel(/Names or dex numbers/).fill('Bulbasaur, Pidgey');
+	await secondPicker.getByText(/1 to add/).waitFor();
+	await secondPicker.getByRole('button', { name: 'Add 1 Pokémon' }).click();
+	await page.getByRole('button', { name: 'Pidgey' }).waitFor();
+	remember('picker hides pokemon already tracked elsewhere');
+
 	await page.getByRole('button', { name: 'Charmander' }).click();
 	const caughtStatus = await page
 		.getByRole('button', { name: 'Charmander' })

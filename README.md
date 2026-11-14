@@ -60,8 +60,9 @@ pnpm dev             # http://localhost:5173
   page at `/gen/[id]/oak`. Enabling offers a section template (`Pre-Badge 1…N` by badge count +
   `Pre-Elite Four` + `Post-Game`) or a blank start; sections are renamable and reorderable.
 - Add Pokémon to a section with the searchable picker (bundled national-dex names, sprites from
-  the PokeAPI CDN) or by pasting a list of names/dex numbers. Unknown names become custom entries
-  with a Poké Ball placeholder; duplicates in a section are skipped.
+  the PokeAPI CDN) or by pasting a list of names/dex numbers. Pokémon already tracked anywhere in
+  the generation are hidden from the picker and skipped on paste; unknown names become custom
+  entries with a Poké Ball placeholder.
 - Click a tile to toggle `caught`; use the hover arrow to flag `needs evolution` (amber). Edit mode
   assigns each entry to a game (badge click cycles), renames/reorders/deletes sections, and
   removes entries. New entries inherit the "Catching in" game selected at the top.

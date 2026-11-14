@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { OakSection } from '../types';
+import type { OakChallenge, OakSection } from '../types';
 import {
 	isSectionComplete,
 	oakCounts,
@@ -7,6 +7,7 @@ import {
 	oakPercent,
 	oakSectionCounts,
 	oakTemplateSections,
+	oakTrackedKeys,
 	shortGameLabel
 } from './oak';
 
@@ -90,5 +91,25 @@ describe('shortGameLabel', () => {
 		expect(shortGameLabel('Pokémon Red Version')).toBe('Red');
 		expect(shortGameLabel('Pokémon Blue Version (JPN)')).toBe('Blue (JPN)');
 		expect(shortGameLabel('Pokémon Stadium (JPN)')).toBe('Stadium (JPN)');
+	});
+});
+
+describe('oakTrackedKeys', () => {
+	it('collects species and custom names across all sections', () => {
+		const challenge: OakChallenge = {
+			sections: [
+				{
+					id: 'a',
+					name: 'A',
+					entries: [{ id: '1', dex: 1, name: 'Bulbasaur', status: 'caught' }]
+				},
+				{
+					id: 'b',
+					name: 'B',
+					entries: [{ id: '2', dex: 0, name: 'Custom Thing', status: 'todo' }]
+				}
+			]
+		};
+		expect(oakTrackedKeys(challenge)).toEqual(new Set(['dex:1', 'name:custom thing']));
 	});
 });

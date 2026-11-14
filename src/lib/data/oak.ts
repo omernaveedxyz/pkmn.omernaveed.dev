@@ -68,6 +68,15 @@ export function oakEntryKey(entry: Pick<OakEntry, 'dex' | 'name'>): string {
 	return entry.dex > 0 ? `dex:${entry.dex}` : `name:${entry.name.trim().toLowerCase()}`;
 }
 
+/** Every species/custom name already tracked anywhere in the generation. */
+export function oakTrackedKeys(challenge: OakChallenge): Set<string> {
+	const keys = new Set<string>();
+	for (const section of challenge.sections) {
+		for (const entry of section.entries) keys.add(oakEntryKey(entry));
+	}
+	return keys;
+}
+
 const BADGE_COUNTS: Record<number, number> = {
 	1: 8,
 	2: 16,

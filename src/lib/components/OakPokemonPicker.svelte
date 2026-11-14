@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { PokedexEntry } from '#lib/data/pokedex-types';
 	import { resolvePokemon, searchPokedex, spriteUrl } from '#lib/data/pokedex';
+	import { oakTrackedKeys } from '#lib/data/oak';
 	import { tracker } from '#lib/data/store.svelte';
 	import { toast } from '#lib/ui/toast.svelte';
 	import { btnPrimary, btnSecondary, input, label as labelClass } from '#lib/ui/classes';
@@ -21,37 +22,50 @@
 	let query = $state('');
 	let pasteText = $state('');
 
-	let searchResults = $derived(searchPokedex(query, 24));
+	let oak = $derived(tracker.getGeneration(genId)?.oak);
+	let trackedKeys = $derived(oak ? oakTrackedKeys(oak) : new Set<string>());
 
-	type ParsedToken = { dex: number; name: string; custom: boolean };
-	let parsedTokens = $derived.by(() =>
-		pasteText
+	let rawResults = $derived(searchPokedex(query, 48));
+	let searchResults = $derived(
+		rawResults.filter((entry) => !trackedKeys.has(`dex:${entry.dex}`)).slice(0, 24)
+	);
+	let allSearchResultsTracked = $derived(rawResults.length > 0 && searchResults.length === 0);
+
+	type ParsedToken = { dex: number; name: string; custom: boolean; tracked: boolean };
+	let parsedTokens = $derived.by(() => {
+		const seen = new Set(trackedKeys);
+		return pasteText
 			.split(/[\n,]+/)
 			.map((token) => token.trim())
 			.filter(Boolean)
 			.map((token) => {
 				const found = resolvePokemon(token);
-				return found
-					? { dex: found.dex, name: found.name, custom: false }
-					: { dex: 0, name: token, custom: true };
-			})
-	);
-	let customCount = $derived(parsedTokens.filter((token) => token.custom).length);
+				const dex = found?.dex ?? 0;
+				const name = found?.name ?? token;
+				const key = dex > 0 ? `dex:${dex}` : `name:${name.trim().toLowerCase()}`;
+				const tracked = seen.has(key);
+				seen.add(key);
+				return { dex, name, custom: !found, tracked };
+			});
+	});
+	let addableTokens = $derived(parsedTokens.filter((token) => !token.tracked));
+	let trackedCount = $derived(parsedTokens.length - addableTokens.length);
+	let customCount = $derived(addableTokens.filter((token) => token.custom).length);
 
 	function addOne(entry: PokedexEntry) {
 		const result = tracker.addOakEntries(genId, sectionId, [
 			{ dex: entry.dex, name: entry.name, gameId: focusGameId }
 		]);
 		if (result.added > 0) toast.push(`${entry.name} added.`);
-		else toast.push(`${entry.name} is already in ${sectionName}.`, 'info');
+		else toast.push(`${entry.name} is already in the tracker.`, 'info');
 	}
 
 	function addPasted() {
-		if (parsedTokens.length === 0) return;
+		if (addableTokens.length === 0) return;
 		const result = tracker.addOakEntries(
 			genId,
 			sectionId,
-			parsedTokens.map((token) => ({ dex: token.dex, name: token.name, gameId: focusGameId }))
+			addableTokens.map((token) => ({ dex: token.dex, name: token.name, gameId: focusGameId }))
 		);
 		const summary = [`${result.added} added`];
 		if (result.skipped > 0) summary.push(`${result.skipped} skipped`);
@@ -108,13 +122,19 @@
 					<span class="pr-1 text-[10px] text-slate-400 tabular-nums">#{result.dex}</span>
 				</button>
 			{:else}
-				<p class="col-span-full py-6 text-center text-sm text-slate-500 dark:text-slate-400">
-					No matches.
-				</p>
+				<div class="col-span-full py-6 text-center text-sm text-slate-500 dark:text-slate-400">
+					{#if allSearchResultsTracked}
+						<p>That Pokémon is already in the tracker.</p>
+						<p class="mt-1 text-xs">Search for a different species.</p>
+					{:else}
+						<p>No matches.</p>
+					{/if}
+				</div>
 			{/each}
 		</div>
 		<p class="mt-2 text-[11px] text-slate-500 dark:text-slate-400">
-			Click a Pokémon to add it — the picker stays open for more.
+			Click a Pokémon to add it — the picker stays open for more. Pokémon already tracked in this
+			generation are hidden.
 			{#if focusGameLabel}
 				New entries are assigned to {focusGameLabel}.
 			{/if}
@@ -131,7 +151,10 @@
 			{#if parsedTokens.length === 0}
 				Paste the list for this section, straight from a guide.
 			{:else}
-				{parsedTokens.length} to add
+				{addableTokens.length} to add
+				{#if trackedCount > 0}
+					· {trackedCount} already tracked
+				{/if}
 				{#if customCount > 0}
 					· {customCount} custom name{customCount === 1 ? '' : 's'} (placeholder icon)
 				{/if}
@@ -145,8 +168,15 @@
 	{#snippet footer()}
 		{#if mode === 'paste'}
 			<button type="button" class={btnSecondary} onclick={onclose}>Cancel</button>
-			<button type="button" class={btnPrimary} onclick={addPasted} disabled={parsedTokens.length === 0}>
-				Add {parsedTokens.length === 1 ? '1 Pokémon' : `${parsedTokens.length} Pokémon`}
+			<button
+				type="button"
+				class={btnPrimary}
+				onclick={addPasted}
+				disabled={addableTokens.length === 0}
+			>
+				{addableTokens.length === 0
+					? 'Nothing to add'
+					: `Add ${addableTokens.length === 1 ? '1 Pokémon' : `${addableTokens.length} Pokémon`}`}
 			</button>
 		{:else}
 			<button type="button" class={btnPrimary} onclick={onclose}>Done</button>
