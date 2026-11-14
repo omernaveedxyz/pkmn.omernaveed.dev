@@ -12,24 +12,25 @@ generation. Live at **pkmn.omernaveed.dev** (Cloudflare Pages project `pkmn-omer
 
 - SvelteKit 3 + Svelte 5 (runes) with `@sveltejs/adapter-static`
 - Tailwind CSS v4
+- pnpm for dependencies
 - Deployed to Cloudflare Pages (fully static, SPA fallback via `static/_redirects`)
 
 ## Getting started
 
 ```sh
-npm install
-npm run dev          # http://localhost:5173
+pnpm install
+pnpm dev             # http://localhost:5173
 ```
 
 | Script | Purpose |
 | --- | --- |
-| `npm run dev` | Local dev server |
-| `npm run build` | Production build into `build/` |
-| `npm run preview` | Preview the production build |
-| `npm run check` | Svelte + TypeScript diagnostics |
-| `npm run test` | Unit tests (Vitest) |
-| `npm run smoke` | End-to-end smoke test (Playwright + preview build) |
-| `npm run import:notes` | Parse `sample/` Apple Notes exports into `data-backup/gen1.json` |
+| `pnpm dev` | Local dev server |
+| `pnpm build` | Production build into `build/` |
+| `pnpm preview` | Preview the production build |
+| `pnpm check` | Svelte + TypeScript diagnostics |
+| `pnpm test` | Unit tests (Vitest) |
+| `pnpm smoke` | End-to-end smoke test (Playwright + preview build) |
+| `pnpm import:notes` | Parse `sample/` Apple Notes exports into `data-backup/gen1.json` |
 
 ## How data works
 
@@ -81,7 +82,7 @@ The app is a fully static build — `build/` is the output directory. The Pages 
 Forgejo Actions (`.forgejo/workflows/deploy.yml`) on every push to `main`:
 
 - runner container `node:22-bookworm`
-- `npm ci` → `npm run check` → `npm run test` → `npm run build`
+- `pnpm install --frozen-lockfile` → `pnpm check` → `pnpm test` → `pnpm build`
 - `wrangler pages deploy build --project-name pkmn-omernaveed-dev --branch main`
 
 The workflow reads the repository secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`
@@ -90,7 +91,7 @@ The workflow reads the repository secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE
 Manual deploys:
 
 ```sh
-npm run deploy   # build + upload build/ to Cloudflare Pages
+pnpm deploy   # build + upload build/ to Cloudflare Pages
 ```
 
 Custom domain: `pkmn.omernaveed.dev` is attached to the project. The DNS record in the
