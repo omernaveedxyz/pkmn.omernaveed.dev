@@ -14,10 +14,11 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { chromium } from 'playwright';
 
 const PORT = 4173;
-const BASE = `http://localhost:${PORT}`;
+const BASE = (process.env.BASE_URL ?? `http://localhost:${PORT}`).replace(/\/$/, '');
+const isLocal = !process.env.BASE_URL;
 const BACKUP = 'data-backup/gen1.json';
 
-if (!existsSync('build/index.html')) {
+if (!existsSync('build/index.html') && isLocal) {
 	console.error('build/ is missing — run `npm run build` first.');
 	process.exit(1);
 }
@@ -29,10 +30,12 @@ if (!existsSync(BACKUP)) {
 const expected = JSON.parse(readFileSync(BACKUP, 'utf8'));
 const expectedGames = expected.generations[0].games.length;
 
-const server = spawn('npm', ['run', 'preview', '--', '--port', String(PORT), '--strictPort'], {
-	stdio: 'ignore',
-	env: process.env
-});
+const server = isLocal
+	? spawn('npm', ['run', 'preview', '--', '--port', String(PORT), '--strictPort'], {
+			stdio: 'ignore',
+			env: process.env
+		})
+	: null;
 
 async function waitForServer() {
 	for (let attempt = 0; attempt < 80; attempt += 1) {
@@ -56,7 +59,7 @@ const remember = (name) => {
 };
 
 try {
-	await waitForServer();
+	if (isLocal) await waitForServer();
 	browser = await chromium.launch();
 	const context = await browser.newContext({ acceptDownloads: true, viewport: { width: 1280, height: 900 } });
 	const page = await context.newPage();
@@ -196,5 +199,5 @@ try {
 	process.exitCode = 1;
 } finally {
 	await browser?.close();
-	server.kill('SIGTERM');
+	server?.kill('SIGTERM');
 }

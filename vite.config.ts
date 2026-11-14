@@ -1,4 +1,4 @@
-import adapter from '@sveltejs/adapter-static';
+import adapter from '@sveltejs/adapter-cloudflare';
 import { sveltekit } from '@sveltejs/kit/vite';
 import tailwindcss from '@tailwindcss/vite';
 import { defineConfig } from 'vite';
@@ -20,7 +20,7 @@ export default defineConfig({
 				// nothing to crawl at build time — the fallback page serves them.
 				handleUnseenRoutes: 'ignore'
 			},
-			adapter: adapter({ fallback: 'index.html' })
+			adapter: adapter()
 		})
 	]
 });
