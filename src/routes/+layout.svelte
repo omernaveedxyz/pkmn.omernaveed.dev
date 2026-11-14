@@ -1,0 +1,150 @@
+<script lang="ts">
+	import '../app.css';
+	import '@fontsource-variable/inter';
+	import favicon from '#lib/assets/favicon.svg';
+	import type { LayoutProps } from './$types';
+	import { page } from '$app/state';
+	import { onMount } from 'svelte';
+	import { BookOpen, History, LayoutDashboard, Moon, PencilLine, Settings, Sun } from '@lucide/svelte';
+	import ConfirmHost from '#lib/components/ConfirmHost.svelte';
+	import SettingsModal from '#lib/components/SettingsModal.svelte';
+	import ToastHost from '#lib/components/ToastHost.svelte';
+	import { tracker } from '#lib/data/store.svelte';
+	import { ui } from '#lib/ui/state.svelte';
+
+	let { children }: LayoutProps = $props();
+
+	let dark = $state(false);
+
+	onMount(() => {
+		tracker.init();
+		dark = document.documentElement.classList.contains('dark');
+	});
+
+	function toggleTheme() {
+		dark = !dark;
+		document.documentElement.classList.toggle('dark', dark);
+		try {
+			localStorage.setItem('pkmn-theme', dark ? 'dark' : 'light');
+		} catch {
+			/* ignore */
+		}
+	}
+
+	const nav = [
+		{ href: '/', label: 'Dashboard', icon: LayoutDashboard },
+		{ href: '/changelog', label: 'Changelog', icon: History },
+		{ href: '/about', label: 'About', icon: BookOpen }
+	];
+
+	function isActive(href: string) {
+		return href === '/' ? page.url.pathname === '/' : page.url.pathname.startsWith(href);
+	}
+</script>
+
+<svelte:head>
+	<link rel="icon" href={favicon} />
+	<title>100% Pokémon — Completionism Tracker</title>
+</svelte:head>
+
+<div class="flex min-h-dvh flex-col">
+	<header
+		class="sticky top-0 z-40 border-b border-slate-200/80 bg-slate-50/80 backdrop-blur-md dark:border-slate-800/80 dark:bg-slate-950/80"
+	>
+		<div class="mx-auto flex h-16 w-full max-w-6xl items-center gap-3 px-4 sm:gap-6">
+			<a href="/" class="group flex items-center gap-3">
+				<svg viewBox="0 0 100 100" class="size-8 shrink-0 drop-shadow-sm" aria-hidden="true">
+					<circle cx="50" cy="50" r="45" fill="#f1f5f9" stroke="#0f172a" stroke-width="7" />
+					<path d="M5 50a45 45 0 0 1 90 0Z" fill="#ef4444" />
+					<line x1="5" y1="50" x2="95" y2="50" stroke="#0f172a" stroke-width="7" />
+					<circle cx="50" cy="50" r="15" fill="#f8fafc" stroke="#0f172a" stroke-width="7" />
+					<circle cx="50" cy="50" r="6" fill="#f8fafc" stroke="#0f172a" stroke-width="3" />
+				</svg>
+				<span class="flex flex-col leading-tight">
+					<span class="text-sm font-extrabold tracking-tight whitespace-nowrap sm:text-base">100% Pokémon</span>
+					<span
+						class="hidden text-[10px] font-semibold tracking-[0.18em] text-slate-500 uppercase sm:block dark:text-slate-400"
+						>Completionism Tracker</span
+					>
+				</span>
+			</a>
+
+			<nav class="ml-auto flex items-center gap-1">
+				{#each nav as item (item.href)}
+					<a
+						href={item.href}
+						class="flex items-center gap-2 rounded-lg px-2.5 py-2 text-sm font-medium transition-colors sm:px-3 {isActive(
+							item.href
+						)
+							? 'bg-slate-200/80 text-slate-900 dark:bg-slate-800 dark:text-white'
+							: 'text-slate-600 hover:bg-slate-200/60 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800/60 dark:hover:text-white'}"
+					>
+						<item.icon class="size-4" />
+						<span class="hidden sm:inline">{item.label}</span>
+					</a>
+				{/each}
+			</nav>
+
+			<div class="ml-1 flex items-center gap-1 border-l border-slate-200 pl-2 dark:border-slate-800">
+				<button
+					type="button"
+					onclick={() => ui.toggleEdit()}
+					class="flex items-center gap-1.5 rounded-lg px-2 py-2 text-xs font-semibold transition-colors {ui.editMode
+						? 'bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300'
+						: 'text-slate-600 hover:bg-slate-200/60 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800/60 dark:hover:text-white'}"
+					aria-pressed={ui.editMode}
+					title={ui.editMode ? 'Exit edit mode' : 'Enter edit mode'}
+				>
+					<PencilLine class="size-4" />
+					<span class="hidden md:inline">{ui.editMode ? 'Editing' : 'Edit'}</span>
+				</button>
+				<button
+					type="button"
+					onclick={() => ui.openSettings()}
+					class="rounded-lg p-2 text-slate-600 transition-colors hover:bg-slate-200/60 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800/60 dark:hover:text-white"
+					aria-label="Settings and data"
+					title="Settings and data"
+				>
+					<Settings class="size-4" />
+				</button>
+				<button
+					type="button"
+					onclick={toggleTheme}
+					class="rounded-lg p-2 text-slate-600 transition-colors hover:bg-slate-200/60 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800/60 dark:hover:text-white"
+					aria-label={dark ? 'Switch to light theme' : 'Switch to dark theme'}
+				>
+					{#if dark}
+						<Sun class="size-4" />
+					{:else}
+						<Moon class="size-4" />
+					{/if}
+				</button>
+			</div>
+		</div>
+
+		{#if ui.editMode}
+			<div
+				class="border-t border-amber-200/70 bg-amber-50/90 px-4 py-1.5 text-center text-[11px] font-medium text-amber-900 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-200"
+			>
+				Edit mode — changes only affect this browser. All progress stays local.
+			</div>
+		{/if}
+	</header>
+
+	<main class="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:py-10">
+		{@render children()}
+	</main>
+
+	<footer class="border-t border-slate-200/80 py-6 dark:border-slate-800/80">
+		<div
+			class="mx-auto flex w-full max-w-6xl flex-col items-center justify-between gap-1 px-4 text-center text-xs text-slate-500 sm:flex-row sm:text-left dark:text-slate-400"
+		>
+			<p>All progress is stored only in your browser. Export regularly to keep a backup.</p>
+			<p class="font-medium">pkmn.omernaveed.dev</p>
+		</div>
+	</footer>
+</div>
+
+<SettingsModal />
+<ConfirmHost />
+<ToastHost />

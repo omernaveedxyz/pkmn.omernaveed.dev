@@ -1,0 +1,111 @@
+# 100% Pokémon — Completionism Tracker
+
+A personal, client-only web app for tracking a 100% Pokémon completionism challenge across every
+generation. Live at **pkmn.omernaveed.dev**.
+
+- **No backend, no database, no accounts.** All progress lives in each visitor's browser
+  `localStorage`.
+- The deployed site ships **no personal data**. Visitors start from a blank tracker (with an
+  optional example template), while the owner loads their own data from a local backup file.
+
+## Stack
+
+- SvelteKit 3 + Svelte 5 (runes) with `@sveltejs/adapter-static`
+- Tailwind CSS v4
+- Deployed to Cloudflare Pages (fully static, SPA fallback via `static/_redirects`)
+
+## Getting started
+
+```sh
+npm install
+npm run dev          # http://localhost:5173
+```
+
+| Script | Purpose |
+| --- | --- |
+| `npm run dev` | Local dev server |
+| `npm run build` | Production build into `build/` |
+| `npm run preview` | Preview the production build |
+| `npm run check` | Svelte + TypeScript diagnostics |
+| `npm run test` | Unit tests (Vitest) |
+| `npm run smoke` | End-to-end smoke test (Playwright + preview build) |
+| `npm run import:notes` | Parse `sample/` Apple Notes exports into `data-backup/gen1.json` |
+
+## How data works
+
+- Everything is stored under one `localStorage` key (`pkmn-tracker-data`) in the browser you use.
+- **Export regularly** (Settings → Export backup). Clearing browser data, switching browsers or
+  losing the device loses progress otherwise.
+- Importing a backup replaces the current browser's data (with a confirmation step).
+- `schemaVersion` is stored with the data so future format migrations can be applied.
+
+### Pages
+
+- `/` — dashboard: overall progress, playtime totals, up-next item, recent activity, onboarding
+- `/gen/[id]` — generation overview: hardware, notes, references, game cards
+- `/gen/[id]/[gameId]` — game page: nested checklist, playtime milestones, references
+- `/changelog` — date-grouped journal; completed items are logged automatically
+- `/about` — the personal challenge rules (markdown, stored with your data)
+
+### Checklist semantics
+
+- `todo`, `done`, `deferred` — deferred items are intentionally out of scope and are excluded from
+  completion percentages.
+- Groups roll up their leaves; completion counts **leaves only**.
+- Ticking an item creates a changelog entry and records the date. Unticking removes the auto entry.
+- Playtime can be logged per milestone (e.g. `53H 56M` cumulative); the game total uses the manual
+  override or the latest milestone.
+
+## Importing the existing Gen 1 notes
+
+The importer reads the Apple Notes markdown exports in `sample/` (gitignored) and writes a tracker
+backup. Attachments (guide PDFs, spreadsheet) are not embedded — they become **links**:
+
+1. Upload your files to Google Drive and set sharing to “anyone with the link can view”.
+2. Run `npm run import:notes` once to generate `data-backup/links.json` (a template listing every
+   attachment).
+3. Paste the Drive URLs into `data-backup/links.json` and run the importer again.
+   Unmapped Nintendo Power / Stadium guides fall back to verified archive.org copies.
+4. Load `data-backup/gen1.json` through the app: **Settings → Import backup** (or the onboarding
+   import button).
+
+Completion dates are reconstructed by fuzzy-matching changelog lines to checklist items; unmatched
+lines remain freeform journal entries.
+
+Both `sample/` and `data-backup/` are gitignored — they never ship.
+
+## Deployment (Cloudflare Pages)
+
+The app is a fully static build — `build/` is the output directory.
+
+1. Push this repo to a **private** GitHub repository.
+2. In Cloudflare → Workers & Pages → Create → Pages → connect the repository.
+   - Framework preset: SvelteKit
+   - Build command: `npm run build`
+   - Build output directory: `build`
+   - Node version: 20+ (Node 22/26 recommended)
+3. Add the custom domain `pkmn.omernaveed.dev` and point the DNS record through Cloudflare.
+4. Every push to the production branch rebuilds and deploys. `static/_redirects` rewrites all
+   unknown routes to the app shell (SPA routing for `/gen/...` URLs).
+
+Alternatively, deploy manually with Wrangler:
+
+```sh
+npm run build
+npx wrangler pages deploy build --project-name pkmn-tracker
+```
+
+## Project layout
+
+```
+src/
+  routes/                 # dashboard, generation, game, changelog, about
+  lib/
+    types.ts              # AppData schema
+    data/                 # store (localStorage), completion math, validation, tree helpers
+    components/           # checklist tree, pokéball progress, forms, modals, toasts
+    ui/                   # classes, markdown, accents/sprites, state stores
+scripts/
+  import-notes.ts         # Apple Notes → backup JSON
+  smoke.mjs               # Playwright end-to-end test
+```
