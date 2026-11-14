@@ -26,6 +26,7 @@
 	} from '#lib/data/completion';
 	import { formatDate, formatDateRange, formatPlaytime } from '#lib/data/dates';
 	import { tracker } from '#lib/data/store.svelte';
+	import { oakCounts, oakPercent } from '#lib/data/oak';
 	import { readTextFile } from '#lib/data/io';
 	import { genAccent } from '#lib/ui/accents';
 	import { btnGhost, btnPrimary, btnSecondary, card, iconButton } from '#lib/ui/classes';
@@ -248,6 +249,9 @@
 									{generation.games.length} game{generation.games.length === 1 ? '' : 's'}
 									{#if generationPlaytime(generation) > 0}
 										· {formatPlaytime(generationPlaytime(generation))}
+									{/if}
+									{#if generation.oak}
+										· Oak {oakPercent(oakCounts(generation.oak))}%
 									{/if}
 								</p>
 								{#if generation.startDate && calendar}

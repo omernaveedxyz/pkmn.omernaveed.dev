@@ -7,6 +7,9 @@ import type {
 	GameIcon,
 	ItemState,
 	Memory,
+	OakEntry,
+	OakSection,
+	OakStatus,
 	Reference
 } from '../types';
 import { displayState, gameCounts, generationCounts, overallCounts } from './completion';
@@ -23,6 +26,7 @@ import {
 } from './defaults';
 import { uid } from './ids';
 import { clearImages, deleteImages } from './media';
+import { isSectionComplete, oakEntryKey } from './oak';
 import { findItem, leavesOf, moveEntry, moveSibling, removeItem, walkItems } from './tree';
 import { normalizeAppData } from './validate';
 
@@ -468,6 +472,175 @@ class TrackerStore {
 		if (index === -1) return;
 		owner.references = moveEntry(owner.references, index, direction);
 		this.save();
+	}
+
+	// ------------------------------------------------------------ oak tracker
+
+	enableOak(genId: string, sections: Array<{ name: string }>): void {
+		const generation = this.getGeneration(genId);
+		if (!generation || generation.oak) return;
+		generation.oak = {
+			sections: sections.map((section) => ({
+				id: uid(),
+				name: section.name.trim() || 'Section',
+				entries: []
+			}))
+		};
+		this.save();
+	}
+
+	disableOak(genId: string): void {
+		const generation = this.getGeneration(genId);
+		if (!generation?.oak) return;
+		const sectionIds = new Set(generation.oak.sections.map((section) => section.id));
+		this.data.changelog = this.data.changelog.filter(
+			(entry) => !(entry.oakSectionId && sectionIds.has(entry.oakSectionId))
+		);
+		delete generation.oak;
+		this.save();
+	}
+
+	addOakSection(genId: string, name: string): OakSection | null {
+		const generation = this.getGeneration(genId);
+		if (!generation?.oak) return null;
+		const section: OakSection = {
+			id: uid(),
+			name: name.trim() || 'New section',
+			entries: []
+		};
+		generation.oak.sections.push(section);
+		this.save();
+		return section;
+	}
+
+	renameOakSection(genId: string, sectionId: string, name: string): void {
+		const section = this.getOakSection(genId, sectionId);
+		if (!section) return;
+		section.name = name.trim() || section.name;
+		this.save();
+	}
+
+	deleteOakSection(genId: string, sectionId: string): void {
+		const generation = this.getGeneration(genId);
+		if (!generation?.oak) return;
+		generation.oak.sections = generation.oak.sections.filter(
+			(section) => section.id !== sectionId
+		);
+		this.data.changelog = this.data.changelog.filter(
+			(entry) => !(entry.auto && entry.oakSectionId === sectionId)
+		);
+		this.save();
+	}
+
+	moveOakSection(genId: string, sectionId: string, direction: -1 | 1): void {
+		const generation = this.getGeneration(genId);
+		if (!generation?.oak) return;
+		const index = generation.oak.sections.findIndex((section) => section.id === sectionId);
+		if (index === -1) return;
+		generation.oak.sections = moveEntry(generation.oak.sections, index, direction);
+		this.save();
+	}
+
+	addOakEntries(
+		genId: string,
+		sectionId: string,
+		entries: Array<{ dex: number; name: string; gameId?: string }>
+	): { added: number; skipped: number } {
+		const generation = this.getGeneration(genId);
+		const section = this.getOakSection(genId, sectionId);
+		if (!generation || !section) return { added: 0, skipped: entries.length };
+
+		const seen = new Set(section.entries.map((entry) => oakEntryKey(entry)));
+		let added = 0;
+		let skipped = 0;
+
+		for (const entry of entries) {
+			const name = entry.name.trim();
+			const dex = Number.isFinite(entry.dex) && entry.dex > 0 ? Math.round(entry.dex) : 0;
+			if (!name) {
+				skipped += 1;
+				continue;
+			}
+			const key = oakEntryKey({ dex, name });
+			if (seen.has(key)) {
+				skipped += 1;
+				continue;
+			}
+			seen.add(key);
+			section.entries.push({
+				id: uid(),
+				dex,
+				name,
+				status: 'todo',
+				gameId: entry.gameId
+			});
+			added += 1;
+		}
+
+		if (added > 0) {
+			this.refreshOakSectionCompletion(generation, section);
+			this.save();
+		}
+		return { added, skipped };
+	}
+
+	setOakEntryStatus(genId: string, sectionId: string, entryId: string, status: OakStatus): void {
+		const generation = this.getGeneration(genId);
+		const section = this.getOakSection(genId, sectionId);
+		const entry = section?.entries.find((candidate) => candidate.id === entryId);
+		if (!generation || !section || !entry || entry.status === status) return;
+		entry.status = status;
+		this.refreshOakSectionCompletion(generation, section);
+		this.save();
+	}
+
+	setOakEntryGame(genId: string, sectionId: string, entryId: string, gameId: string | undefined): void {
+		const entry = this.getOakEntry(genId, sectionId, entryId);
+		if (!entry) return;
+		entry.gameId = gameId;
+		this.save();
+	}
+
+	deleteOakEntry(genId: string, sectionId: string, entryId: string): void {
+		const generation = this.getGeneration(genId);
+		const section = this.getOakSection(genId, sectionId);
+		if (!generation || !section) return;
+		section.entries = section.entries.filter((entry) => entry.id !== entryId);
+		this.refreshOakSectionCompletion(generation, section);
+		this.save();
+	}
+
+	private getOakSection(genId: string, sectionId: string): OakSection | undefined {
+		return this.getGeneration(genId)?.oak?.sections.find(
+			(section) => section.id === sectionId
+		);
+	}
+
+	private getOakEntry(genId: string, sectionId: string, entryId: string): OakEntry | undefined {
+		return this.getOakSection(genId, sectionId)?.entries.find((entry) => entry.id === entryId);
+	}
+
+	private refreshOakSectionCompletion(generation: Generation, section: OakSection): void {
+		const existing = this.data.changelog.filter(
+			(entry) => entry.auto && entry.oakSectionId === section.id
+		);
+		const complete = isSectionComplete(section);
+
+		if (complete && existing.length === 0) {
+			this.data.changelog.push(
+				createChangelogEntry({
+					date: todayISO(),
+					text: `Completed ${section.name} of the Professor Oak Challenge in ${generation.name}`,
+					auto: true,
+					generationId: generation.id,
+					oakSectionId: section.id
+				})
+			);
+		} else if (!complete && existing.length > 0) {
+			this.data.changelog = this.data.changelog.filter(
+				(entry) => !(entry.auto && entry.oakSectionId === section.id)
+			);
+		}
 	}
 
 	// --------------------------------------------------------------- memories

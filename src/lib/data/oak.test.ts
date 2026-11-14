@@ -1,0 +1,94 @@
+import { describe, expect, it } from 'vitest';
+import type { OakSection } from '../types';
+import {
+	isSectionComplete,
+	oakCounts,
+	oakGameSplit,
+	oakPercent,
+	oakSectionCounts,
+	oakTemplateSections,
+	shortGameLabel
+} from './oak';
+
+function section(entries: Array<{ status: 'todo' | 'caught' | 'evolve'; gameId?: string }>): OakSection {
+	return {
+		id: 'section',
+		name: 'Pre-Badge 1',
+		entries: entries.map((entry, index) => ({
+			id: `entry-${index}`,
+			dex: index + 1,
+			name: `Pokemon ${index + 1}`,
+			status: entry.status,
+			gameId: entry.gameId
+		}))
+	};
+}
+
+describe('oak counts', () => {
+	it('buckets entries by status', () => {
+		const counts = oakSectionCounts(
+			section([{ status: 'caught' }, { status: 'evolve' }, { status: 'todo' }, { status: 'todo' }])
+		);
+		expect(counts).toEqual({ total: 4, caught: 1, evolve: 1, todo: 2 });
+	});
+
+	it('sums sections and computes a percentage', () => {
+		const challenge = {
+			sections: [section([{ status: 'caught' }, { status: 'todo' }]), section([{ status: 'caught' }])]
+		};
+		const counts = oakCounts(challenge);
+		expect(counts).toEqual({ total: 3, caught: 2, evolve: 0, todo: 1 });
+		expect(oakPercent(counts)).toBe(66.7);
+		expect(oakPercent({ total: 0, caught: 0, evolve: 0, todo: 0 })).toBe(0);
+	});
+});
+
+describe('isSectionComplete', () => {
+	it('requires at least one entry and every entry caught', () => {
+		expect(isSectionComplete(section([]))).toBe(false);
+		expect(isSectionComplete(section([{ status: 'caught' }, { status: 'todo' }]))).toBe(false);
+		expect(isSectionComplete(section([{ status: 'caught' }, { status: 'evolve' }]))).toBe(false);
+		expect(isSectionComplete(section([{ status: 'caught' }, { status: 'caught' }]))).toBe(true);
+	});
+});
+
+describe('oakGameSplit', () => {
+	it('counts entries per game, with an unassigned bucket', () => {
+		const challenge = {
+			sections: [
+				section([
+					{ status: 'caught', gameId: 'red' },
+					{ status: 'todo', gameId: 'blue' },
+					{ status: 'caught' }
+				])
+			]
+		};
+		const split = oakGameSplit(challenge);
+		expect(split).toHaveLength(3);
+		expect(split.find((bucket) => bucket.gameId === 'red')?.counts.caught).toBe(1);
+		expect(split.find((bucket) => bucket.gameId === 'blue')?.counts.todo).toBe(1);
+		expect(split.find((bucket) => bucket.gameId === undefined)?.counts.caught).toBe(1);
+	});
+});
+
+describe('oakTemplateSections', () => {
+	it('uses the badge count per generation', () => {
+		const gen1 = oakTemplateSections(1);
+		expect(gen1).toHaveLength(10);
+		expect(gen1[0]).toBe('Pre-Badge 1');
+		expect(gen1[7]).toBe('Pre-Badge 8');
+		expect(gen1[8]).toBe('Pre-Elite Four');
+		expect(gen1[9]).toBe('Post-Game');
+
+		expect(oakTemplateSections(2)).toHaveLength(18);
+		expect(oakTemplateSections(99)).toHaveLength(10);
+	});
+});
+
+describe('shortGameLabel', () => {
+	it('strips the Pokémon/Version prefixes and keeps qualifiers', () => {
+		expect(shortGameLabel('Pokémon Red Version')).toBe('Red');
+		expect(shortGameLabel('Pokémon Blue Version (JPN)')).toBe('Blue (JPN)');
+		expect(shortGameLabel('Pokémon Stadium (JPN)')).toBe('Stadium (JPN)');
+	});
+});

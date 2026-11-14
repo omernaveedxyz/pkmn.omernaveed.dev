@@ -26,7 +26,7 @@ describe('normalizeAppData', () => {
 		});
 
 		const game = data.generations[0].games[0];
-		expect(data.schemaVersion).toBe(2);
+		expect(data.schemaVersion).toBe(3);
 		expect(data.rules).toBe('');
 		expect(game.role).toBe('Traditional playthrough');
 		expect(game.checklist[0].state).toBe('done');
@@ -79,5 +79,43 @@ describe('normalizeAppData', () => {
 		expect(game.icon).toEqual({ kind: 'url', value: 'https://example.com/icon.png' });
 		expect(broken.icon).toBeUndefined();
 		expect(broken.memories).toEqual([]);
+	});
+
+	it('normalizes the professor oak tracker and drops junk entries', () => {
+		const data = normalizeAppData({
+			generations: [
+				{
+					oak: {
+						sections: [
+							{
+								name: 'Pre-Badge 1',
+								entries: [
+									{ dex: 25, name: 'Pikachu', status: 'evolve', gameId: 'red' },
+									{ junk: true }
+								]
+							}
+						]
+					}
+				}
+			],
+			changelog: [{ text: 'Completed Pre-Badge 1', oakSectionId: 's1', generationId: 'g1' }]
+		});
+		const oak = data.generations[0].oak;
+		expect(oak?.sections).toHaveLength(1);
+		expect(oak?.sections[0].name).toBe('Pre-Badge 1');
+		expect(oak?.sections[0].entries).toHaveLength(1);
+		expect(oak?.sections[0].entries[0]).toMatchObject({
+			dex: 25,
+			name: 'Pikachu',
+			status: 'evolve',
+			gameId: 'red'
+		});
+		expect(data.changelog[0].oakSectionId).toBe('s1');
+		expect(data.changelog[0].generationId).toBe('g1');
+	});
+
+	it('leaves oak absent when the tracker was never enabled', () => {
+		const data = normalizeAppData({ generations: [{}], changelog: [] });
+		expect(data.generations[0].oak).toBeUndefined();
 	});
 });

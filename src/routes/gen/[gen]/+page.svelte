@@ -5,6 +5,7 @@
 	import GenerationForm from '#lib/components/GenerationForm.svelte';
 	import GameForm from '#lib/components/GameForm.svelte';
 	import GameIcon from '#lib/components/GameIcon.svelte';
+	import OakChallengeCard from '#lib/components/OakChallengeCard.svelte';
 	import PokeballProgress from '#lib/components/PokeballProgress.svelte';
 	import ProgressBar from '#lib/components/ProgressBar.svelte';
 	import ReferenceForm from '#lib/components/ReferenceForm.svelte';
@@ -290,6 +291,8 @@
 				{/if}
 			</div>
 		</section>
+
+		<OakChallengeCard {generation} />
 
 		<section class="{card} p-5">
 			<h2 class="text-sm font-bold tracking-widest text-slate-500 uppercase dark:text-slate-400">

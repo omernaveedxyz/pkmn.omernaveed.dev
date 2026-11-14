@@ -175,6 +175,92 @@ try {
 	await page.getByText('104 days').waitFor();
 	remember('generation calendar span seeded from the notes');
 
+	console.log('\nprofessor oak tracker');
+	await page.getByRole('link', { name: 'Set up' }).click();
+	await page.getByRole('button', { name: /Start with section template/ }).click();
+	await page.getByText('Pre-Badge 1', { exact: true }).waitFor();
+	await page.getByText('Post-Game', { exact: true }).waitFor();
+	remember('oak tracker enables with template sections');
+
+	await page.getByRole('button', { name: 'Add Pokémon' }).first().click();
+	const picker = page.getByRole('dialog', { name: 'Add Pokémon to Pre-Badge 1' });
+	await picker.getByRole('button', { name: 'Paste list' }).click();
+	await picker.getByLabel(/Names or dex numbers/).fill('Bulbasaur, Charmander, Squirtle');
+	await picker.getByRole('button', { name: 'Add 3 Pokémon' }).click();
+	await page.getByRole('button', { name: 'Bulbasaur' }).waitFor();
+	await page.getByRole('button', { name: 'Charmander' }).waitFor();
+	await page.getByRole('button', { name: 'Squirtle' }).waitFor();
+	remember('pokemon can be bulk-added from a pasted list');
+
+	await page.getByRole('button', { name: 'Charmander' }).click();
+	const caughtStatus = await page
+		.getByRole('button', { name: 'Charmander' })
+		.getAttribute('data-status');
+	if (caughtStatus !== 'caught') throw new Error('oak tile did not toggle to caught');
+	remember('oak tiles toggle caught status');
+
+	const squirtleTile = page.getByRole('button', { name: 'Squirtle' }).locator('..');
+	await squirtleTile.getByTitle('Toggle needs-evolution').click();
+	await page.waitForFunction(() => {
+		const data = JSON.parse(localStorage.getItem('pkmn-tracker-data') ?? 'null');
+		return (
+			data?.generations?.[0]?.oak?.sections?.[0]?.entries?.find(
+				/** @param {{ name: string; status: string }} entry */
+				(entry) => entry.name === 'Squirtle'
+			)?.status === 'evolve'
+		);
+	});
+	remember('oak entries can be flagged as needing evolution');
+
+	await page.getByRole('button', { name: 'Edit', exact: true }).click();
+	const bulbasaurTile = page.getByRole('button', { name: 'Bulbasaur' }).locator('..');
+	const beforeGame = await page.evaluate(() => {
+		const data = JSON.parse(localStorage.getItem('pkmn-tracker-data') ?? 'null');
+		return data?.generations?.[0]?.oak?.sections?.[0]?.entries?.find(
+			/** @param {{ name: string; gameId?: string }} entry */
+			(entry) => entry.name === 'Bulbasaur'
+		)?.gameId;
+	});
+	await bulbasaurTile.getByTitle(/click to change game/).click();
+	const afterGame = await page.evaluate(() => {
+		const data = JSON.parse(localStorage.getItem('pkmn-tracker-data') ?? 'null');
+		return data?.generations?.[0]?.oak?.sections?.[0]?.entries?.find(
+			/** @param {{ name: string; gameId?: string }} entry */
+			(entry) => entry.name === 'Bulbasaur'
+		)?.gameId;
+	});
+	if (beforeGame === afterGame) throw new Error('oak entry game did not change');
+	remember('oak entries can be assigned to a different game');
+	await page.getByRole('button', { name: 'Editing' }).click();
+
+	await page.getByRole('button', { name: 'Bulbasaur' }).click();
+	await page.getByRole('button', { name: 'Squirtle' }).click();
+	await page.waitForFunction(() => {
+		const data = JSON.parse(localStorage.getItem('pkmn-tracker-data') ?? 'null');
+		return Boolean(
+			data?.changelog?.some(
+				/** @param {{ text: string }} entry */
+				(entry) =>
+					entry.text === 'Completed Pre-Badge 1 of the Professor Oak Challenge in Generation 1'
+			)
+		);
+	});
+	remember('completing an oak section logs a changelog entry');
+
+	await page.getByRole('button', { name: 'Charmander' }).click();
+	await page.waitForFunction(() => {
+		const data = JSON.parse(localStorage.getItem('pkmn-tracker-data') ?? 'null');
+		return !data?.changelog?.some(
+			/** @param {{ text: string }} entry */
+			(entry) =>
+				entry.text === 'Completed Pre-Badge 1 of the Professor Oak Challenge in Generation 1'
+		);
+	});
+	remember('un-completing an oak section removes the entry');
+
+	await page.getByRole('link', { name: 'Generation 1' }).first().click();
+	await page.getByRole('link', { name: /Pokémon Yellow Version/ }).waitFor();
+
 	// Setting a date on a completed item without a journal line must add one.
 	await page.getByRole('link', { name: /Pokémon Yellow Version/ }).click();
 	await page.getByText('Battle every trainer').waitFor();
@@ -313,6 +399,18 @@ try {
 		throw new Error('memory order was not preserved by the backup');
 	}
 	remember('backup restores memory images and their order');
+
+	const restoredOak = await page.evaluate(() => {
+		const data = JSON.parse(localStorage.getItem('pkmn-tracker-data') ?? 'null');
+		return {
+			sections: data?.generations?.[0]?.oak?.sections?.length ?? 0,
+			entries: data?.generations?.[0]?.oak?.sections?.[0]?.entries?.length ?? 0
+		};
+	});
+	if (restoredOak.sections !== 10 || restoredOak.entries !== 3) {
+		throw new Error('Oak tracker was not preserved by the backup');
+	}
+	remember('backup restores the oak tracker');
 
 	await page.getByRole('button', { name: 'Elite Four team' }).click();
 	const viewer = page.getByRole('dialog', { name: 'Elite Four team' });

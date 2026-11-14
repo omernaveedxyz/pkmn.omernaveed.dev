@@ -41,6 +41,10 @@
 	}
 
 	function linkFor(entry: ChangelogEntry): string | null {
+		if (entry.oakSectionId && entry.generationId) {
+			const generation = tracker.getGeneration(entry.generationId);
+			if (generation) return `/gen/${generation.id}/oak#oak-${entry.oakSectionId}`;
+		}
 		if (!entry.gameId) return null;
 		const located = tracker.locateGame(entry.gameId);
 		if (!located) return null;

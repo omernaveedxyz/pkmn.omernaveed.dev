@@ -173,7 +173,20 @@ export function exampleData(): AppData {
 						references: [],
 						memories: []
 					}
-				]
+				],
+				oak: {
+					sections: [
+						{
+							id: uid(),
+							name: 'Pre-Badge 1 (Example)',
+							entries: [
+								{ id: uid(), dex: 1, name: 'Bulbasaur', status: 'caught', gameId: gameA },
+								{ id: uid(), dex: 4, name: 'Charmander', status: 'todo', gameId: gameA },
+								{ id: uid(), dex: 7, name: 'Squirtle', status: 'evolve', gameId: gameB }
+							]
+						}
+					]
+				}
 			}
 		],
 		changelog: [

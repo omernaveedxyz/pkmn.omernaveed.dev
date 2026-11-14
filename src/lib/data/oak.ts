@@ -1,0 +1,99 @@
+import type { OakChallenge, OakEntry, OakSection } from '../types';
+
+export interface OakCounts {
+	total: number;
+	caught: number;
+	evolve: number;
+	todo: number;
+}
+
+export function emptyOakCounts(): OakCounts {
+	return { total: 0, caught: 0, evolve: 0, todo: 0 };
+}
+
+function addInto(target: OakCounts, entry: OakEntry): void {
+	target.total += 1;
+	if (entry.status === 'caught') target.caught += 1;
+	else if (entry.status === 'evolve') target.evolve += 1;
+	else target.todo += 1;
+}
+
+export function oakSectionCounts(section: OakSection): OakCounts {
+	const counts = emptyOakCounts();
+	for (const entry of section.entries) addInto(counts, entry);
+	return counts;
+}
+
+export function oakCounts(challenge: OakChallenge): OakCounts {
+	const counts = emptyOakCounts();
+	for (const section of challenge.sections) {
+		for (const entry of section.entries) addInto(counts, entry);
+	}
+	return counts;
+}
+
+export function oakPercent(counts: OakCounts): number {
+	if (counts.total === 0) return 0;
+	return Math.round((counts.caught / counts.total) * 1000) / 10;
+}
+
+export interface OakGameSplitEntry {
+	/** undefined = entries with no game assigned. */
+	gameId?: string;
+	counts: OakCounts;
+}
+
+export function oakGameSplit(challenge: OakChallenge): OakGameSplitEntry[] {
+	const buckets = new Map<string, OakCounts>();
+	for (const section of challenge.sections) {
+		for (const entry of section.entries) {
+			const key = entry.gameId ?? '';
+			const counts = buckets.get(key) ?? emptyOakCounts();
+			addInto(counts, entry);
+			buckets.set(key, counts);
+		}
+	}
+	return [...buckets.entries()].map(([gameId, counts]) => ({
+		gameId: gameId || undefined,
+		counts
+	}));
+}
+
+export function isSectionComplete(section: OakSection): boolean {
+	return section.entries.length > 0 && section.entries.every((entry) => entry.status === 'caught');
+}
+
+/** Duplicate key inside a section: dex number, or the custom name. */
+export function oakEntryKey(entry: Pick<OakEntry, 'dex' | 'name'>): string {
+	return entry.dex > 0 ? `dex:${entry.dex}` : `name:${entry.name.trim().toLowerCase()}`;
+}
+
+const BADGE_COUNTS: Record<number, number> = {
+	1: 8,
+	2: 16,
+	3: 8,
+	4: 8,
+	5: 8,
+	6: 8,
+	7: 8,
+	8: 8,
+	9: 8
+};
+
+/** Editable starting point for a generation's tracker. */
+export function oakTemplateSections(generationNumber: number): string[] {
+	const badges = BADGE_COUNTS[generationNumber] ?? 8;
+	return [
+		...Array.from({ length: badges }, (_, index) => `Pre-Badge ${index + 1}`),
+		'Pre-Elite Four',
+		'Post-Game'
+	];
+}
+
+/** "Pokémon Blue Version (JPN)" → "Blue (JPN)" for compact tile badges. */
+export function shortGameLabel(title: string): string {
+	return title
+		.replace(/^Pokémon\s+/i, '')
+		.replace(/\s+Version(?=\s|$)/i, '')
+		.trim();
+}

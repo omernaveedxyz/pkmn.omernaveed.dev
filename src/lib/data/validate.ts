@@ -7,6 +7,10 @@ import type {
 	GameIcon,
 	ItemState,
 	Memory,
+	OakChallenge,
+	OakEntry,
+	OakSection,
+	OakStatus,
 	Reference
 } from '../types';
 import { SCHEMA_VERSION } from '../types';
@@ -49,7 +53,8 @@ function normalizeGeneration(raw: unknown): Generation {
 		hardware: strArray(obj.hardware),
 		notes: strArray(obj.notes),
 		references: Array.isArray(obj.references) ? obj.references.map(normalizeReference) : [],
-		games: Array.isArray(obj.games) ? obj.games.map((game) => normalizeGame(game)) : []
+		games: Array.isArray(obj.games) ? obj.games.map((game) => normalizeGame(game)) : [],
+		oak: normalizeOak(obj.oak)
 	};
 }
 
@@ -121,6 +126,41 @@ function normalizeIcon(raw: unknown): GameIcon | undefined {
 	return kind && value ? { kind, value } : undefined;
 }
 
+function normalizeOak(raw: unknown): OakChallenge | undefined {
+	if (!isRecord(raw)) return undefined;
+	return {
+		sections: Array.isArray(raw.sections) ? raw.sections.map(normalizeOakSection) : []
+	};
+}
+
+function normalizeOakSection(raw: unknown): OakSection {
+	const obj = isRecord(raw) ? raw : {};
+	return {
+		id: str(obj.id) ?? uid(),
+		name: str(obj.name) ?? 'Section',
+		entries: Array.isArray(obj.entries)
+			? obj.entries
+					.filter(
+						(entry) =>
+							isRecord(entry) &&
+							(typeof entry.name === 'string' || typeof entry.dex === 'number')
+					)
+					.map(normalizeOakEntry)
+			: []
+	};
+}
+
+function normalizeOakEntry(raw: unknown): OakEntry {
+	const obj = isRecord(raw) ? raw : {};
+	return {
+		id: str(obj.id) ?? uid(),
+		dex: num(obj.dex) ?? 0,
+		name: str(obj.name) ?? 'Unknown',
+		status: oakStatus(obj.status),
+		gameId: str(obj.gameId)
+	};
+}
+
 function normalizeChangelogEntry(raw: unknown): ChangelogEntry {
 	const obj = isRecord(raw) ? raw : {};
 	return {
@@ -129,7 +169,9 @@ function normalizeChangelogEntry(raw: unknown): ChangelogEntry {
 		text: str(obj.text) ?? '',
 		auto: obj.auto === true,
 		itemId: str(obj.itemId),
-		gameId: str(obj.gameId)
+		gameId: str(obj.gameId),
+		generationId: str(obj.generationId),
+		oakSectionId: str(obj.oakSectionId)
 	};
 }
 
@@ -156,4 +198,8 @@ function strArray(value: unknown): string[] {
 
 function state(value: unknown): ItemState {
 	return value === 'done' || value === 'deferred' ? value : 'todo';
+}
+
+function oakStatus(value: unknown): OakStatus {
+	return value === 'caught' || value === 'evolve' ? value : 'todo';
 }

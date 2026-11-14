@@ -43,6 +43,29 @@ export interface GameIcon {
 	value: string;
 }
 
+export type OakStatus = 'todo' | 'caught' | 'evolve';
+
+export interface OakEntry {
+	id: string;
+	/** National dex number; 0 for custom entries (placeholder icon). */
+	dex: number;
+	name: string;
+	status: OakStatus;
+	/** Which game of this generation it is caught in; absent = unassigned. */
+	gameId?: string;
+}
+
+export interface OakSection {
+	id: string;
+	name: string;
+	/** Guide order; paste preserves it. */
+	entries: OakEntry[];
+}
+
+export interface OakChallenge {
+	sections: OakSection[];
+}
+
 export interface Game {
 	id: string;
 	/** Position within the generation (1.1, 1.2, …). */
@@ -76,6 +99,8 @@ export interface Generation {
 	notes: string[];
 	references: Reference[];
 	games: Game[];
+	/** Professor Oak Challenge tracker; absent when not enabled. */
+	oak?: OakChallenge;
 }
 
 export interface ChangelogEntry {
@@ -87,6 +112,9 @@ export interface ChangelogEntry {
 	auto?: boolean;
 	itemId?: string;
 	gameId?: string;
+	/** Oak section-completion entries link back to the generation's Oak page. */
+	generationId?: string;
+	oakSectionId?: string;
 }
 
 export interface AppData {
@@ -97,4 +125,4 @@ export interface AppData {
 	changelog: ChangelogEntry[];
 }
 
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
