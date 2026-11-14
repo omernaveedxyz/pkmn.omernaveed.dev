@@ -5,6 +5,7 @@ import {
 	oakCounts,
 	oakGameSplit,
 	oakPercent,
+	oakProgressColor,
 	oakSectionCounts,
 	oakTemplateSections,
 	oakTrackedKeys,
@@ -141,5 +142,15 @@ describe('sortOakEntries', () => {
 			'custom-a',
 			'custom-z'
 		]);
+	});
+});
+
+describe('oakProgressColor', () => {
+	it('uses traffic-light thresholds', () => {
+		expect(oakProgressColor(0)).toBe('#ef4444');
+		expect(oakProgressColor(50)).toBe('#ef4444');
+		expect(oakProgressColor(50.1)).toBe('#eab308');
+		expect(oakProgressColor(99.9)).toBe('#eab308');
+		expect(oakProgressColor(100)).toBe('#10b981');
 	});
 });

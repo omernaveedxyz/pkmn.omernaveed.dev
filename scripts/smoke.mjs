@@ -77,6 +77,17 @@ try {
 		}
 	});
 
+	/** @param {string} color */
+	async function expectSectionBarColor(color) {
+		await page.waitForFunction(
+			(expected) => {
+				const fill = document.querySelector('section [class~="h-1.5"] > div');
+				return Boolean(fill && getComputedStyle(fill).backgroundColor === expected);
+			},
+			color
+		);
+	}
+
 	console.log('\nonboarding + example template');
 	await page.goto(BASE);
 	await page.getByRole('heading', { name: /Start your Pokémon journey/ }).waitFor();
@@ -242,6 +253,8 @@ try {
 		.getAttribute('data-status');
 	if (caughtStatus !== 'caught') throw new Error('oak tile did not toggle to caught');
 	remember('oak tiles toggle caught status');
+	await expectSectionBarColor('rgb(239, 68, 68)');
+	remember('progress bar stays red below 50%');
 
 	const squirtleTile = page.getByRole('button', { name: 'Squirtle' }).locator('..');
 	await squirtleTile.getByTitle('Toggle needs-evolution').click();
@@ -336,6 +349,8 @@ try {
 		);
 	});
 	remember('completing an oak section logs a changelog entry');
+	await expectSectionBarColor('rgb(16, 185, 129)');
+	remember('progress bar turns green at 100%');
 
 	await page.getByRole('button', { name: 'Charmander' }).click();
 	await page.waitForFunction(() => {
@@ -347,6 +362,8 @@ try {
 		);
 	});
 	remember('un-completing an oak section removes the entry');
+	await expectSectionBarColor('rgb(234, 179, 8)');
+	remember('progress bar turns yellow above 50%');
 
 	await page.getByRole('link', { name: 'Generation 1' }).first().click();
 	await page.getByRole('link', { name: /Pokémon Yellow Version/ }).waitFor();

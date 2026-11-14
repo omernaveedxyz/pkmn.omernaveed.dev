@@ -95,6 +95,13 @@ export function sortOakEntries(entries: OakEntry[]): OakEntry[] {
 	});
 }
 
+/** Traffic-light colour for Oak progress bars. */
+export function oakProgressColor(percent: number): string {
+	if (percent >= 100) return '#10b981';
+	if (percent > 50) return '#eab308';
+	return '#ef4444';
+}
+
 const BADGE_COUNTS: Record<number, number> = {
 	1: 8,
 	2: 16,

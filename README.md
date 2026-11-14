@@ -71,6 +71,7 @@ pnpm dev             # http://localhost:5173
 - Pokémon display in national dex order regardless of paste order; custom entries (dex 0) appear
   last, sorted by name. Per-game counts in the header can overlap, since a Pokémon may be available
   in several games.
+- Oak progress bars are traffic-light coloured: red up to 50%, yellow above 50%, green at 100%.
 - Completing every entry in a section writes a changelog entry
   ("Completed Pre-Badge 2 of the Professor Oak Challenge in Generation 1"); un-completing a section
   removes it. Oak progress is tracked separately from the main checklist percentage.

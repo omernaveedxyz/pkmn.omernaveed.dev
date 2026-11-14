@@ -9,6 +9,7 @@
 		oakCounts,
 		oakGameSplit,
 		oakPercent,
+		oakProgressColor,
 		oakTemplateSections,
 		shortGameLabel
 	} from '#lib/data/oak';
@@ -153,7 +154,7 @@
 				</div>
 
 				<div class="mt-4">
-					<ProgressBar {percent} {accent} />
+					<ProgressBar {percent} accent={oakProgressColor(percent)} />
 				</div>
 
 				{#if ui.editMode}

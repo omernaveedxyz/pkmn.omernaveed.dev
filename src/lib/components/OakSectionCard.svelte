@@ -1,7 +1,13 @@
 <script lang="ts">
 	import { ChevronDown, ChevronUp, Pencil, Plus, Trash2 } from '@lucide/svelte';
 	import type { Game, OakSection } from '#lib/types';
-	import { oakPercent, oakSectionCounts, shortGameLabel, sortOakEntries } from '#lib/data/oak';
+	import {
+		oakPercent,
+		oakProgressColor,
+		oakSectionCounts,
+		shortGameLabel,
+		sortOakEntries
+	} from '#lib/data/oak';
 	import { tracker } from '#lib/data/store.svelte';
 	import { confirmDialog } from '#lib/ui/confirm.svelte';
 	import { ui } from '#lib/ui/state.svelte';
@@ -131,7 +137,7 @@
 
 		<div class="flex shrink-0 items-center gap-2">
 			<div class="hidden w-24 md:block">
-				<ProgressBar percent={percent} {accent} />
+				<ProgressBar percent={percent} accent={oakProgressColor(percent)} />
 			</div>
 			<span class="w-10 text-right text-xs font-semibold tabular-nums">{percent}%</span>
 			{#if ui.editMode}
