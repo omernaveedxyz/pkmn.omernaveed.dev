@@ -78,6 +78,7 @@ function game(partial: Partial<Game> = {}): Game {
 		goal: '',
 		checklist: [],
 		references: [],
+		memories: [],
 		...partial
 	};
 }

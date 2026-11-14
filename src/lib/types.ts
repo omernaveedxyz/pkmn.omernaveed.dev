@@ -23,6 +23,26 @@ export interface Reference {
 	note?: string;
 }
 
+export interface Memory {
+	id: string;
+	caption: string;
+	/** ISO date (YYYY-MM-DD) the moment happened. */
+	date: string;
+	/** ISO timestamp when the image was attached. */
+	createdAt: string;
+	mimeType: string;
+	width?: number;
+	height?: number;
+	/** Bytes of the stored (resized) image. */
+	sizeBytes?: number;
+}
+
+export interface GameIcon {
+	/** "url" points at an external image; "media" is an IndexedDB image key. */
+	kind: 'url' | 'media';
+	value: string;
+}
+
 export interface Game {
 	id: string;
 	/** Position within the generation (1.1, 1.2, …). */
@@ -38,6 +58,10 @@ export interface Game {
 	totalPlaytime?: number;
 	checklist: ChecklistItem[];
 	references: Reference[];
+	/** Photos/screenshots kept in this browser's IndexedDB. */
+	memories: Memory[];
+	/** Custom card/header icon; absent means derive a sprite from the title. */
+	icon?: GameIcon;
 }
 
 export interface Generation {
@@ -69,4 +93,4 @@ export interface AppData {
 	changelog: ChangelogEntry[];
 }
 
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;

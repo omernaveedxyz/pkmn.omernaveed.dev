@@ -44,7 +44,17 @@ pnpm dev             # http://localhost:5173
 
 - `/` — dashboard: overall progress, playtime totals, up-next item, recent activity, onboarding
 - `/gen/[id]` — generation overview: hardware, notes, references, game cards
-- `/gen/[id]/[gameId]` — game page: nested checklist, playtime milestones, references
+- `/gen/[id]/[gameId]` — game page: nested checklist, playtime milestones, memory gallery, references
+
+### Memories and icons
+
+- Each game has a **memories** gallery: upload screenshots/photos with a caption and date, view
+  them full-size, and edit or delete them in edit mode.
+- Images are resized to 1600px and stored as WebP in this browser's **IndexedDB** (localStorage is
+  only used for the tracker JSON). Uploaded game icons are stored the same way.
+- Every game's icon can be customised from its edit form: paste an image URL, enter a Pokédex
+  number, or upload an image. Leave it blank to keep the automatic mascot sprite.
+- Exported backups include all memory and icon images as base64, and importing restores them.
 - `/changelog` — date-grouped journal; completed items are logged automatically
 - `/about` — the personal challenge rules (markdown, stored with your data)
 

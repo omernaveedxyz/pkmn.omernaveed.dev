@@ -171,6 +171,29 @@ try {
 	await page.getByRole('link', { name: /Pokémon Red Version/ }).waitFor();
 	remember('generation overview lists all games');
 
+	// Setting a date on a completed item without a journal line must add one.
+	await page.getByRole('link', { name: /Pokémon Yellow Version/ }).click();
+	await page.getByText('Battle every trainer').waitFor();
+	const battleRow = page
+		.locator('[id^="item-"]')
+		.filter({ hasText: 'Battle every trainer' })
+		.first();
+	await battleRow.getByTitle('Set completion date').click();
+	await battleRow.locator('input[type="date"]').fill('2026-10-30');
+	await page.waitForFunction(() => {
+		const data = JSON.parse(localStorage.getItem('pkmn-tracker-data') ?? 'null');
+		return Boolean(
+			data?.changelog?.some(
+				/** @param {{ text: string; date: string; auto?: boolean }} entry */
+				(entry) =>
+					entry.text === 'Completed Battle every trainer in Pokémon Yellow Version' &&
+					entry.date === '2026-10-30' &&
+					entry.auto
+			)
+		);
+	});
+	remember('adding a date to an undated item creates a changelog entry');
+
 	await page.getByRole('navigation').getByRole('link', { name: 'About' }).click();
 	await page.getByRole('heading', { name: 'Defining the Challenge' }).waitFor();
 	remember('challenge rules render on the about page');
@@ -182,6 +205,78 @@ try {
 	await page.getByText('112H 20M played').waitFor();
 	await page.getByText('53H 56M').waitFor();
 	remember('Red checklist + playtime milestones render');
+
+	console.log('\nmemories');
+	const tinyPng = Buffer.from(
+		'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
+		'base64'
+	);
+	await page.getByRole('button', { name: 'Add memory' }).click();
+	const memoryDialog = page.getByRole('dialog', { name: 'Add memory' });
+	await memoryDialog.locator('input[type="file"]').setInputFiles({
+		name: 'elite-four.png',
+		mimeType: 'image/png',
+		buffer: tinyPng
+	});
+	await memoryDialog.getByLabel('Caption').fill('Elite Four team');
+	await memoryDialog.getByRole('button', { name: 'Add memory' }).click();
+	await page.getByText('Elite Four team').waitFor();
+	await page.locator('img[src^="blob:"]').first().waitFor();
+	remember('image memory attached to a game');
+
+	await page.reload();
+	await page.getByText('Elite Four team').waitFor();
+	await page.locator('img[src^="blob:"]').first().waitFor();
+	remember('memory image survives reload');
+
+	console.log('\ngame icon');
+	await page.getByRole('button', { name: 'Edit', exact: true }).click();
+	await page.getByTitle('Edit game').click();
+	const gameDialog = page.getByRole('dialog', { name: 'Edit game' });
+	await gameDialog.getByLabel('Image URL or Pokédex number').fill('25');
+	await gameDialog.getByRole('button', { name: 'Save changes' }).click();
+	await page.waitForFunction(() => {
+		const data = JSON.parse(localStorage.getItem('pkmn-tracker-data') ?? 'null');
+		const icon = data?.generations?.[0]?.games?.[0]?.icon;
+		return icon?.kind === 'url' && icon.value.endsWith('/25.png');
+	});
+	await page.locator('img[src$="/25.png"]').first().waitFor();
+	remember('game icon can be customised');
+	await page.getByRole('button', { name: 'Editing' }).click();
+
+	console.log('\nbackup with images');
+	await page.getByRole('button', { name: 'Settings and data' }).click();
+	const [mediaDownload] = await Promise.all([
+		page.waitForEvent('download'),
+		page.getByRole('button', { name: /Export backup/ }).click()
+	]);
+	const backupPath = await mediaDownload.path();
+	const backup = JSON.parse(readFileSync(backupPath, 'utf8'));
+	if (!Array.isArray(backup.media) || backup.media.length !== 1) {
+		throw new Error('backup did not include the memory image');
+	}
+	remember('backup includes memory images');
+
+	await page.getByRole('button', { name: 'Reset everything' }).click();
+	await page
+		.getByRole('dialog', { name: 'Reset all data?' })
+		.getByRole('button', { name: 'Reset everything' })
+		.click();
+	await page.goto(BASE);
+	await page.getByRole('heading', { name: /Start your Pokémon journey/ }).waitFor();
+	await page.setInputFiles('input[type="file"]', backupPath);
+	await page.getByRole('heading', { name: 'Your journey' }).waitFor();
+	await page.getByRole('link', { name: 'Generation 1' }).click();
+	await page.getByRole('link', { name: /Pokémon Red Version/ }).click();
+	await page.getByText('Elite Four team').waitFor();
+	await page.locator('img[src^="blob:"]').first().waitFor();
+	remember('backup restores memory images');
+
+	await page.getByRole('button', { name: 'Elite Four team' }).click();
+	const viewer = page.getByRole('dialog', { name: 'Elite Four team' });
+	await viewer.locator('img[src^="blob:"]').waitFor();
+	await viewer.getByRole('button', { name: 'Close' }).click();
+	remember('memory viewer opens');
 
 	await page.getByRole('navigation').getByRole('link', { name: 'Dashboard' }).click();
 	await page.getByRole('heading', { name: 'Your journey' }).waitFor();

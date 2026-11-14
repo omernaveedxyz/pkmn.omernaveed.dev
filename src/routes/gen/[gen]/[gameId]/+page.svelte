@@ -5,6 +5,8 @@
 	import Badge from '#lib/components/Badge.svelte';
 	import ChecklistPanel from '#lib/components/ChecklistPanel.svelte';
 	import GameForm from '#lib/components/GameForm.svelte';
+	import GameIcon from '#lib/components/GameIcon.svelte';
+	import MemoriesPanel from '#lib/components/MemoriesPanel.svelte';
 	import PokeballProgress from '#lib/components/PokeballProgress.svelte';
 	import ProgressBar from '#lib/components/ProgressBar.svelte';
 	import ReferenceForm from '#lib/components/ReferenceForm.svelte';
@@ -12,7 +14,7 @@
 	import { gameCounts, gamePlaytime, percentOf } from '#lib/data/completion';
 	import { formatPlaytime } from '#lib/data/dates';
 	import { tracker } from '#lib/data/store.svelte';
-	import { genAccent, gameSprite } from '#lib/ui/accents';
+	import { genAccent } from '#lib/ui/accents';
 	import { renderInline } from '#lib/ui/markdown';
 	import { card, iconButton } from '#lib/ui/classes';
 	import { ui } from '#lib/ui/state.svelte';
@@ -27,7 +29,6 @@
 	let percent = $derived(counts ? percentOf(counts) : 0);
 	let accent = $derived(genAccent(generation?.number ?? 1));
 	let playtime = $derived(game ? gamePlaytime(game) : null);
-	let sprite = $derived(game ? gameSprite(game.title) : null);
 
 	let gameDialog = $state(false);
 	let referenceDialog = $state<{ open: boolean; editing?: string }>({ open: false });
@@ -86,18 +87,7 @@
 			></div>
 			<div class="flex flex-wrap items-start justify-between gap-4">
 				<div class="flex min-w-0 items-start gap-4">
-					{#if sprite}
-						<img
-							src={sprite}
-							alt=""
-							class="size-16 shrink-0 [image-rendering:pixelated]"
-							loading="lazy"
-						/>
-					{:else}
-						<div class="flex size-16 shrink-0 items-center justify-center rounded-2xl bg-slate-100 text-2xl dark:bg-slate-800">
-							🎮
-						</div>
-					{/if}
+					<GameIcon {game} sizeClass="size-16" />
 					<div class="min-w-0">
 						<p class="text-[10px] font-bold tracking-[0.18em] uppercase" style="color: {accent}">
 							{generation.number}.{game.order}
@@ -179,6 +169,8 @@
 			</div>
 			<ChecklistPanel {game} genId={generation.id} {accent} editable={ui.editMode} />
 		</div>
+
+		<MemoriesPanel {game} genId={generation.id} />
 
 		<div class="{card} p-5">
 			<h2 class="text-sm font-bold tracking-widest text-slate-500 uppercase dark:text-slate-400">

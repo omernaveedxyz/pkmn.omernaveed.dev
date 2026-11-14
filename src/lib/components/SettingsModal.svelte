@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { Download, RotateCcw, Upload } from '@lucide/svelte';
 	import { goto } from '$app/navigation';
+	import { buildBackup, importBackupMedia } from '#lib/data/backup';
 	import { overallCounts } from '#lib/data/completion';
 	import { formatBytes, downloadBackup, readTextFile } from '#lib/data/io';
 	import { tracker } from '#lib/data/store.svelte';
@@ -11,13 +12,39 @@
 	import Modal from './Modal.svelte';
 
 	let importing = $state(false);
+	let exporting = $state(false);
 
 	let counts = $derived(overallCounts(tracker.data));
+	let memoryStats = $derived.by(() => {
+		let count = 0;
+		let bytes = 0;
+		for (const generation of tracker.data.generations) {
+			for (const game of generation.games) {
+				for (const memory of game.memories) {
+					count += 1;
+					bytes += memory.sizeBytes ?? 0;
+				}
+			}
+		}
+		return { count, bytes };
+	});
 
-	function exportNow() {
-		downloadBackup(tracker.exportJSON());
-		tracker.markExported();
-		toast.push('Backup downloaded.');
+	async function exportNow() {
+		exporting = true;
+		try {
+			const { json, memoryCount } = await buildBackup(tracker.data);
+			downloadBackup(json);
+			tracker.markExported();
+			toast.push(
+				memoryCount > 0
+					? `Backup downloaded with ${memoryCount} image${memoryCount === 1 ? '' : 's'}.`
+					: 'Backup downloaded.'
+			);
+		} catch {
+			toast.push('Could not build the backup.', 'error');
+		} finally {
+			exporting = false;
+		}
 	}
 
 	async function importFile(event: Event) {
@@ -28,7 +55,7 @@
 			const ok = await confirmDialog.ask({
 				title: 'Replace current data?',
 				message:
-					'Importing a backup replaces every generation, checklist item and changelog entry currently stored in this browser.',
+					'Importing a backup replaces every generation, checklist item, changelog entry and memory image currently stored in this browser.',
 				confirmLabel: 'Replace data',
 				danger: true
 			});
@@ -41,13 +68,24 @@
 		try {
 			const text = await readTextFile(file);
 			const result = tracker.importJSON(text);
-			if (result.ok) {
-				toast.push('Backup imported — your tracker has been replaced.');
-				ui.closeSettings();
-				await goto('/');
-			} else {
+			if (!result.ok) {
 				toast.push(result.error ?? 'Import failed.', 'error');
+				return;
 			}
+			let mediaMessage = '';
+			try {
+				const restored = await importBackupMedia(text, tracker.data);
+				if (restored === null) {
+					mediaMessage = ' No images were included in this backup.';
+				} else if (restored > 0) {
+					mediaMessage = ` ${restored} image${restored === 1 ? '' : 's'} restored.`;
+				}
+			} catch {
+				mediaMessage = ' The tracker data imported, but the images could not be restored.';
+			}
+			toast.push(`Backup imported — your tracker has been replaced.${mediaMessage}`);
+			ui.closeSettings();
+			await goto('/');
 		} catch {
 			toast.push('Could not read that file.', 'error');
 		} finally {
@@ -60,7 +98,7 @@
 		const ok = await confirmDialog.ask({
 			title: 'Reset all data?',
 			message:
-				'Every generation, checklist item and changelog entry in this browser will be removed. Export a backup first if you might want it back.',
+				'Every generation, checklist item, changelog entry and memory image in this browser will be removed. Export a backup first if you might want it back.',
 			confirmLabel: 'Reset everything'
 		});
 		if (!ok) return;
@@ -89,6 +127,15 @@
 					<dd class="font-semibold tabular-nums">{formatBytes(tracker.storageBytes())}</dd>
 				</div>
 				<div class="flex justify-between gap-2">
+					<dt class="text-slate-500 dark:text-slate-400">Memories</dt>
+					<dd class="font-semibold tabular-nums">
+						{memoryStats.count}
+						{#if memoryStats.bytes > 0}
+							· {formatBytes(memoryStats.bytes)}
+						{/if}
+					</dd>
+				</div>
+				<div class="flex justify-between gap-2">
 					<dt class="text-slate-500 dark:text-slate-400">Changelog entries</dt>
 					<dd class="font-semibold tabular-nums">{tracker.data.changelog.length}</dd>
 				</div>
@@ -102,8 +149,8 @@
 		<section class="space-y-2">
 			<h3 class="text-sm font-bold">Backup</h3>
 			<div class="flex flex-wrap gap-2">
-				<button type="button" class={btnPrimary} onclick={exportNow}>
-					<Download class="size-4" /> Export backup
+				<button type="button" class={btnPrimary} onclick={exportNow} disabled={exporting}>
+					<Download class="size-4" /> {exporting ? 'Exporting…' : 'Export backup'}
 				</button>
 				<label class="{btnSecondary} cursor-pointer">
 					<Upload class="size-4" />
@@ -112,8 +159,8 @@
 				</label>
 			</div>
 			<p class="text-xs text-slate-500 dark:text-slate-400">
-				Importing replaces everything currently stored in this browser. The backup file is the same
-				format as the app's internal data.
+				Importing replaces everything currently stored in this browser. Exported backups include your
+				memory images; importing restores them into this browser.
 			</p>
 		</section>
 

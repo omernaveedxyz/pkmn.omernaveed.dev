@@ -26,7 +26,7 @@ describe('normalizeAppData', () => {
 		});
 
 		const game = data.generations[0].games[0];
-		expect(data.schemaVersion).toBe(1);
+		expect(data.schemaVersion).toBe(2);
 		expect(data.rules).toBe('');
 		expect(game.role).toBe('Traditional playthrough');
 		expect(game.checklist[0].state).toBe('done');
@@ -55,5 +55,29 @@ describe('normalizeAppData', () => {
 		const checklist = data.generations[0].games[0].checklist;
 		expect(checklist[0].state).toBe('todo');
 		expect(checklist[1].playtimeAtCompletion).toBeUndefined();
+	});
+
+	it('normalizes memories and custom game icons', () => {
+		const data = normalizeAppData({
+			generations: [
+				{
+					games: [
+						{
+							memories: [{ caption: 'Team', date: '2026-01-02', sizeBytes: 1234 }],
+							icon: { kind: 'url', value: 'https://example.com/icon.png' }
+						},
+						{ icon: { kind: 'nope', value: 'x' } }
+					]
+				}
+			],
+			changelog: []
+		});
+		const [game, broken] = data.generations[0].games;
+		expect(game.memories).toHaveLength(1);
+		expect(game.memories[0].caption).toBe('Team');
+		expect(game.memories[0].id).toBeTruthy();
+		expect(game.icon).toEqual({ kind: 'url', value: 'https://example.com/icon.png' });
+		expect(broken.icon).toBeUndefined();
+		expect(broken.memories).toEqual([]);
 	});
 });

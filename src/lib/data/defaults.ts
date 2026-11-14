@@ -38,6 +38,7 @@ export function createGame(partial: Partial<Game> = {}): Game {
 		totalPlaytime: undefined,
 		checklist: [],
 		references: [],
+		memories: [],
 		...partial
 	};
 }
@@ -144,7 +145,8 @@ export function exampleData(): AppData {
 								label: 'Example video guide',
 								url: 'https://www.youtube.com/'
 							}
-						]
+						],
+						memories: []
 					},
 					{
 						id: gameB,
@@ -166,7 +168,8 @@ export function exampleData(): AppData {
 							},
 							{ id: uid(), label: 'Finish the post-game', state: 'todo', children: [] }
 						],
-						references: []
+						references: [],
+						memories: []
 					}
 				]
 			}

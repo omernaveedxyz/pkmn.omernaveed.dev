@@ -525,7 +525,8 @@ async function main() {
 			goal: parsed.goal,
 			totalPlaytime: parsed.totalPlaytime,
 			checklist: parsed.checklist,
-			references
+			references,
+			memories: []
 		};
 		if (parsed.goalUrl) game.goalUrl = parsed.goalUrl;
 		games.push(game);

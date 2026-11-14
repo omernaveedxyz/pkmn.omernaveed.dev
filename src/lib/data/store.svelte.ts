@@ -4,7 +4,9 @@ import type {
 	ChangelogEntry,
 	Game,
 	Generation,
+	GameIcon,
 	ItemState,
+	Memory,
 	Reference
 } from '../types';
 import { displayState, gameCounts, generationCounts, overallCounts } from './completion';
@@ -19,11 +21,13 @@ import {
 	exampleData
 } from './defaults';
 import { uid } from './ids';
-import { findItem, leavesOf, moveEntry, moveSibling, removeItem } from './tree';
+import { clearImages, deleteImages } from './media';
+import { findItem, leavesOf, moveEntry, moveSibling, removeItem, walkItems } from './tree';
 import { normalizeAppData } from './validate';
 
 const STORAGE_KEY = 'pkmn-tracker-data';
 const LAST_EXPORT_KEY = 'pkmn-tracker-last-export';
+const CHANGELOG_SYNC_KEY = 'pkmn-changelog-sync-v1';
 
 export interface ImportResult {
 	ok: boolean;
@@ -44,6 +48,14 @@ class TrackerStore {
 			const raw = localStorage.getItem(STORAGE_KEY);
 			if (raw) this.data = normalizeAppData(JSON.parse(raw));
 			this.lastExportedAt = localStorage.getItem(LAST_EXPORT_KEY);
+			// One-time backfill: earlier versions only updated existing auto entries
+			// when a completion date was edited, so dates added back then had no
+			// changelog entry. Create the missing entries once.
+			if (!localStorage.getItem(CHANGELOG_SYNC_KEY)) {
+				const changes = this.ensureCompletionEntries();
+				localStorage.setItem(CHANGELOG_SYNC_KEY, '1');
+				if (changes > 0) this.save();
+			}
 		} catch (error) {
 			console.error('Could not load saved tracker data', error);
 		}
@@ -111,8 +123,15 @@ class TrackerStore {
 	}
 
 	deleteGeneration(id: string): void {
-		this.data.generations = this.data.generations.filter((generation) => generation.id !== id);
+		const generation = this.getGeneration(id);
+		const imageIds =
+			generation?.games.flatMap((game) => [
+				...game.memories.map((memory) => memory.id),
+				...(game.icon?.kind === 'media' ? [game.icon.value] : [])
+			]) ?? [];
+		this.data.generations = this.data.generations.filter((candidate) => candidate.id !== id);
 		this.save();
+		void deleteImages(imageIds);
 	}
 
 	moveGeneration(id: string, direction: -1 | 1): void {
@@ -139,6 +158,7 @@ class TrackerStore {
 			goal?: string;
 			goalUrl?: string;
 			totalPlaytime?: number;
+			icon?: GameIcon;
 		}
 	): Game | null {
 		const generation = this.getGeneration(genId);
@@ -151,7 +171,8 @@ class TrackerStore {
 			language: input.language,
 			goal: input.goal ?? '',
 			goalUrl: input.goalUrl,
-			totalPlaytime: input.totalPlaytime
+			totalPlaytime: input.totalPlaytime,
+			icon: input.icon
 		});
 		generation.games.push(game);
 		this.save();
@@ -161,19 +182,34 @@ class TrackerStore {
 	updateGame(
 		genId: string,
 		gameId: string,
-		patch: Partial<Pick<Game, 'title' | 'role' | 'language' | 'goal' | 'goalUrl' | 'totalPlaytime'>>
+		patch: Partial<
+			Pick<Game, 'title' | 'role' | 'language' | 'goal' | 'goalUrl' | 'totalPlaytime' | 'icon'>
+		>
 	): void {
 		const game = this.getGame(genId, gameId);
 		if (!game) return;
+		const previousIcon = game.icon;
 		Object.assign(game, patch);
+		if (previousIcon?.kind === 'media') {
+			const next = game.icon;
+			if (!next || next.kind !== 'media' || next.value !== previousIcon.value) {
+				void deleteImages([previousIcon.value]);
+			}
+		}
 		this.save();
 	}
 
 	deleteGame(genId: string, gameId: string): void {
 		const generation = this.getGeneration(genId);
 		if (!generation) return;
-		generation.games = generation.games.filter((game) => game.id !== gameId);
+		const game = generation.games.find((candidate) => candidate.id === gameId);
+		const imageIds = [
+			...(game?.memories.map((memory) => memory.id) ?? []),
+			...(game?.icon?.kind === 'media' ? [game.icon.value] : [])
+		];
+		generation.games = generation.games.filter((candidate) => candidate.id !== gameId);
 		this.save();
+		void deleteImages(imageIds);
 	}
 
 	moveGame(genId: string, gameId: string, direction: -1 | 1): void {
@@ -300,11 +336,61 @@ class TrackerStore {
 		if (!item) return;
 		item.completedAt = date ?? undefined;
 		if (date) {
-			for (const entry of this.data.changelog) {
-				if (entry.auto && entry.itemId === item.id) entry.date = date;
+			const entries = this.data.changelog.filter(
+				(entry) => entry.auto && entry.itemId === item.id
+			);
+			if (entries.length > 0) {
+				for (const entry of entries) entry.date = date;
+			} else if (item.state === 'done') {
+				// The item was completed without a matching journal line (typically an
+				// imported checklist); adding a date should record the completion.
+				this.data.changelog.push(
+					createChangelogEntry({
+						date,
+						text: `Completed ${item.label} in ${game.title}`,
+						auto: true,
+						itemId: item.id,
+						gameId: game.id
+					})
+				);
 			}
 		}
 		this.save();
+	}
+
+	private ensureCompletionEntries(): number {
+		let changes = 0;
+		for (const generation of this.data.generations) {
+			for (const game of generation.games) {
+				walkItems(game.checklist, (item) => {
+					if (item.children.length > 0) return;
+					if (item.state !== 'done' || !item.completedAt) return;
+					const entries = this.data.changelog.filter(
+						(entry) => entry.auto && entry.itemId === item.id
+					);
+					if (entries.length === 0) {
+						this.data.changelog.push(
+							createChangelogEntry({
+								date: item.completedAt,
+								text: `Completed ${item.label} in ${game.title}`,
+								auto: true,
+								itemId: item.id,
+								gameId: game.id
+							})
+						);
+						changes += 1;
+					} else {
+						for (const entry of entries) {
+							if (entry.date !== item.completedAt) {
+								entry.date = item.completedAt;
+								changes += 1;
+							}
+						}
+					}
+				});
+			}
+		}
+		return changes;
 	}
 
 	private logCompletion(game: Game, item: ChecklistItem, date: string): void {
@@ -369,6 +455,36 @@ class TrackerStore {
 		if (index === -1) return;
 		owner.references = moveEntry(owner.references, index, direction);
 		this.save();
+	}
+
+	// --------------------------------------------------------------- memories
+
+	addMemories(genId: string, gameId: string, memories: Memory[]): void {
+		const game = this.getGame(genId, gameId);
+		if (!game) return;
+		game.memories.push(...memories);
+		this.save();
+	}
+
+	updateMemory(
+		genId: string,
+		gameId: string,
+		memoryId: string,
+		patch: Partial<Pick<Memory, 'caption' | 'date'>>
+	): void {
+		const game = this.getGame(genId, gameId);
+		const memory = game?.memories.find((candidate) => candidate.id === memoryId);
+		if (!memory) return;
+		Object.assign(memory, patch);
+		this.save();
+	}
+
+	deleteMemory(genId: string, gameId: string, memoryId: string): void {
+		const game = this.getGame(genId, gameId);
+		if (!game) return;
+		game.memories = game.memories.filter((memory) => memory.id !== memoryId);
+		this.save();
+		void deleteImages([memoryId]);
 	}
 
 	// --------------------------------------------------------------- changelog
@@ -454,6 +570,7 @@ class TrackerStore {
 			/* ignore */
 		}
 		this.lastExportedAt = null;
+		void clearImages();
 	}
 
 	// ------------------------------------------------------------------- stats

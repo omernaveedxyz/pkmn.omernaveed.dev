@@ -4,6 +4,7 @@
 	import Badge from '#lib/components/Badge.svelte';
 	import GenerationForm from '#lib/components/GenerationForm.svelte';
 	import GameForm from '#lib/components/GameForm.svelte';
+	import GameIcon from '#lib/components/GameIcon.svelte';
 	import PokeballProgress from '#lib/components/PokeballProgress.svelte';
 	import ProgressBar from '#lib/components/ProgressBar.svelte';
 	import ReferenceForm from '#lib/components/ReferenceForm.svelte';
@@ -17,7 +18,7 @@
 	} from '#lib/data/completion';
 	import { formatPlaytime } from '#lib/data/dates';
 	import { tracker } from '#lib/data/store.svelte';
-	import { genAccent, gameSprite } from '#lib/ui/accents';
+	import { genAccent } from '#lib/ui/accents';
 	import { renderMarkdown } from '#lib/ui/markdown';
 	import { btnPrimary, card, iconButton } from '#lib/ui/classes';
 	import { ui } from '#lib/ui/state.svelte';
@@ -193,21 +194,9 @@
 			<div class="grid gap-4 sm:grid-cols-2">
 				{#each games as game (game.id)}
 					{@const gameStat = gameCounts(game)}
-					{@const sprite = gameSprite(game.title)}
 					<div class="{card} relative flex flex-col gap-3 p-4">
 						<div class="flex items-start gap-3">
-							{#if sprite}
-								<img
-									src={sprite}
-									alt=""
-									class="size-12 shrink-0 [image-rendering:pixelated]"
-									loading="lazy"
-								/>
-							{:else}
-								<div class="flex size-12 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-lg dark:bg-slate-800">
-									🎮
-								</div>
-							{/if}
+							<GameIcon {game} sizeClass="size-12" />
 							<div class="min-w-0 flex-1">
 								<p class="text-[10px] font-bold tracking-[0.18em] text-slate-400 uppercase">
 									{generation.number}.{game.order}

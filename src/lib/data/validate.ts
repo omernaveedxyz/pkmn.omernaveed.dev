@@ -4,7 +4,9 @@ import type {
 	ChangelogEntry,
 	Game,
 	Generation,
+	GameIcon,
 	ItemState,
+	Memory,
 	Reference
 } from '../types';
 import { SCHEMA_VERSION } from '../types';
@@ -62,7 +64,9 @@ function normalizeGame(raw: unknown): Game {
 		goalUrl: str(obj.goalUrl),
 		totalPlaytime: total === null ? undefined : total,
 		checklist: Array.isArray(obj.checklist) ? obj.checklist.map(normalizeItem) : [],
-		references: Array.isArray(obj.references) ? obj.references.map(normalizeReference) : []
+		references: Array.isArray(obj.references) ? obj.references.map(normalizeReference) : [],
+		memories: Array.isArray(obj.memories) ? obj.memories.map(normalizeMemory) : [],
+		icon: normalizeIcon(obj.icon)
 	};
 }
 
@@ -89,6 +93,30 @@ function normalizeReference(raw: unknown): Reference {
 		url: str(obj.url) ?? '',
 		note: str(obj.note)
 	};
+}
+
+function normalizeMemory(raw: unknown): Memory {
+	const obj = isRecord(raw) ? raw : {};
+	const width = num(obj.width);
+	const height = num(obj.height);
+	const sizeBytes = num(obj.sizeBytes);
+	return {
+		id: str(obj.id) ?? uid(),
+		caption: str(obj.caption) ?? '',
+		date: str(obj.date) ?? new Date().toISOString().slice(0, 10),
+		createdAt: str(obj.createdAt) ?? new Date().toISOString(),
+		mimeType: str(obj.mimeType) ?? 'image/webp',
+		width: width === null ? undefined : width,
+		height: height === null ? undefined : height,
+		sizeBytes: sizeBytes === null ? undefined : sizeBytes
+	};
+}
+
+function normalizeIcon(raw: unknown): GameIcon | undefined {
+	if (!isRecord(raw)) return undefined;
+	const kind = raw.kind === 'url' || raw.kind === 'media' ? raw.kind : null;
+	const value = str(raw.value);
+	return kind && value ? { kind, value } : undefined;
 }
 
 function normalizeChangelogEntry(raw: unknown): ChangelogEntry {
