@@ -68,6 +68,10 @@ export interface Generation {
 	id: string;
 	number: number;
 	name: string;
+	/** ISO date (YYYY-MM-DD) when this generation was started. */
+	startDate?: string;
+	/** ISO date (YYYY-MM-DD) when it was finished; absent while ongoing. */
+	endDate?: string;
 	hardware: string[];
 	notes: string[];
 	references: Reference[];

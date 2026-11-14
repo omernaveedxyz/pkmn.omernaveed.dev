@@ -10,6 +10,8 @@
 		onsubmit: (values: {
 			number: number;
 			name: string;
+			startDate?: string;
+			endDate?: string;
 			hardware: string[];
 			notes: string[];
 		}) => void;
@@ -26,6 +28,8 @@
 
 	let number = $state(generation?.number ?? nextNumber());
 	let name = $state(generation?.name ?? '');
+	let startDate = $state(generation?.startDate ?? '');
+	let endDate = $state(generation?.endDate ?? '');
 	let hardware = $state((generation?.hardware ?? []).join('\n'));
 	let notes = $state((generation?.notes ?? []).join('\n\n'));
 	let error = $state('');
@@ -44,9 +48,15 @@
 			error = `Generation ${value} already exists.`;
 			return;
 		}
+		if (startDate && endDate && endDate < startDate) {
+			error = 'The end date is before the start date.';
+			return;
+		}
 		onsubmit({
 			number: value,
 			name: name.trim() || `Generation ${value}`,
+			startDate: startDate || undefined,
+			endDate: endDate || undefined,
 			hardware: hardware
 				.split('\n')
 				.map((line) => line.trim())
@@ -84,6 +94,19 @@
 				/>
 			</div>
 		</div>
+		<div class="grid grid-cols-2 gap-3">
+			<div>
+				<label class={labelClass} for="gen-start">Start date (optional)</label>
+				<input id="gen-start" type="date" class="{input} mt-1" bind:value={startDate} />
+			</div>
+			<div>
+				<label class={labelClass} for="gen-end">End date (optional)</label>
+				<input id="gen-end" type="date" class="{input} mt-1" bind:value={endDate} />
+			</div>
+		</div>
+		<p class="-mt-2 text-xs text-slate-500 dark:text-slate-400">
+			Used to show how long the generation took in calendar time, alongside playtime hours.
+		</p>
 		<div>
 			<label class={labelClass} for="gen-hardware">Hardware (one item per line)</label>
 			<textarea

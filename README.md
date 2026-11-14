@@ -43,8 +43,15 @@ pnpm dev             # http://localhost:5173
 ### Pages
 
 - `/` — dashboard: overall progress, playtime totals, up-next item, recent activity, onboarding
-- `/gen/[id]` — generation overview: hardware, notes, references, game cards
+- `/gen/[id]` — generation overview: hardware, notes, references, game cards, calendar span
 - `/gen/[id]/[gameId]` — game page: nested checklist, playtime milestones, memory gallery, references
+
+### Generation dates
+
+- Each generation can have a **start and end date** (edited in its form). The app shows the range
+  and the wall-clock duration in days, so you can compare calendar time with dedicated playtime.
+- Ongoing generations (no end date) show "Since …" and the days elapsed so far.
+- Importing the Gen 1 notes seeds the span from the first and last changelog entries.
 
 ### Memories and icons
 

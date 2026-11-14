@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { ArrowLeft, ChevronDown, ChevronUp, Pencil, Plus, Trash2 } from '@lucide/svelte';
+	import { ArrowLeft, CalendarDays, ChevronDown, ChevronUp, Pencil, Plus, Trash2 } from '@lucide/svelte';
 	import { page } from '$app/state';
 	import Badge from '#lib/components/Badge.svelte';
 	import GenerationForm from '#lib/components/GenerationForm.svelte';
@@ -12,11 +12,12 @@
 	import {
 		gameCounts,
 		gamePlaytime,
+		generationCalendar,
 		generationCounts,
 		generationPlaytime,
 		percentOf
 	} from '#lib/data/completion';
-	import { formatPlaytime } from '#lib/data/dates';
+	import { formatDateRange, formatPlaytime } from '#lib/data/dates';
 	import { tracker } from '#lib/data/store.svelte';
 	import { genAccent } from '#lib/ui/accents';
 	import { renderMarkdown } from '#lib/ui/markdown';
@@ -32,6 +33,7 @@
 	let percent = $derived(counts ? percentOf(counts) : 0);
 	let accent = $derived(genAccent(generation?.number ?? 1));
 	let games = $derived(generation ? tracker.gamesSorted(generation) : []);
+	let calendar = $derived(generation ? generationCalendar(generation) : null);
 
 	let genDialog = $state(false);
 	let gameDialog = $state<{ open: boolean; editing?: string }>({ open: false });
@@ -113,6 +115,22 @@
 						{/if}
 						· {counts?.done} / {(counts?.done ?? 0) + (counts?.todo ?? 0)} actionable items
 					</p>
+					{#if generation.startDate}
+						<p
+							class="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400"
+						>
+							<CalendarDays class="size-3.5" />
+							{formatDateRange(generation.startDate, generation.endDate)}
+							{#if calendar}
+								<span class="text-slate-300 dark:text-slate-600">·</span>
+								<span
+									>{calendar.days} day{calendar.days === 1 ? '' : 's'}{calendar.ongoing
+										? ' so far'
+										: ''}</span
+								>
+							{/if}
+						</p>
+					{/if}
 				</div>
 				<div class="flex items-center gap-4">
 					<PokeballProgress percent={percent} size={84} {accent} />

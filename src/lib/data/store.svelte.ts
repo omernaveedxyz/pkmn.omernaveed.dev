@@ -104,12 +104,16 @@ class TrackerStore {
 	addGeneration(input: {
 		number: number;
 		name: string;
+		startDate?: string;
+		endDate?: string;
 		hardware?: string[];
 		notes?: string[];
 	}): Generation {
 		const generation = createGeneration({
 			number: input.number,
 			name: input.name,
+			startDate: input.startDate,
+			endDate: input.endDate,
 			hardware: input.hardware ?? [],
 			notes: input.notes ?? []
 		});
@@ -119,7 +123,12 @@ class TrackerStore {
 		return generation;
 	}
 
-	updateGeneration(id: string, patch: Partial<Pick<Generation, 'number' | 'name' | 'hardware' | 'notes'>>): void {
+	updateGeneration(
+		id: string,
+		patch: Partial<
+			Pick<Generation, 'number' | 'name' | 'hardware' | 'notes' | 'startDate' | 'endDate'>
+		>
+	): void {
 		const generation = this.getGeneration(id);
 		if (!generation) return;
 		Object.assign(generation, patch);

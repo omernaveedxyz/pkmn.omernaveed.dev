@@ -16,6 +16,7 @@
 	import PokeballProgress from '#lib/components/PokeballProgress.svelte';
 	import ProgressBar from '#lib/components/ProgressBar.svelte';
 	import {
+		generationCalendar,
 		generationCounts,
 		generationPlaytime,
 		nextUp,
@@ -23,7 +24,7 @@
 		percentOf,
 		totalPlaytime
 	} from '#lib/data/completion';
-	import { formatDate, formatPlaytime } from '#lib/data/dates';
+	import { formatDate, formatDateRange, formatPlaytime } from '#lib/data/dates';
 	import { tracker } from '#lib/data/store.svelte';
 	import { readTextFile } from '#lib/data/io';
 	import { genAccent } from '#lib/ui/accents';
@@ -233,6 +234,7 @@
 					{@const genCounts = generationCounts(generation)}
 					{@const genPercent = percentOf(genCounts)}
 					{@const accent = genAccent(generation.number)}
+					{@const calendar = generationCalendar(generation)}
 					<div class="{card} group relative flex flex-col gap-3 p-5 transition-shadow hover:shadow-md">
 						<div class="flex items-start justify-between gap-2">
 							<div class="min-w-0">
@@ -248,6 +250,12 @@
 										· {formatPlaytime(generationPlaytime(generation))}
 									{/if}
 								</p>
+								{#if generation.startDate && calendar}
+									<p class="text-[11px] text-slate-400 dark:text-slate-500">
+										{formatDateRange(generation.startDate, generation.endDate)} · {calendar.days}
+										day{calendar.days === 1 ? '' : 's'}{calendar.ongoing ? ' so far' : ''}
+									</p>
+								{/if}
 							</div>
 							<PokeballProgress percent={genPercent} size={64} {accent} />
 						</div>

@@ -547,6 +547,17 @@ async function main() {
 
 	// Changelog + best-effort retro-dating.
 	const changelog = parseChangelog(await readText(path.join(sampleRoot, 'Changelog', 'Changelog.md')));
+
+	// Seed the generation's calendar span from the journal's first/last entries.
+	const journalDates = changelog
+		.map((entry) => entry.date)
+		.filter(Boolean)
+		.sort();
+	if (journalDates.length > 0) {
+		generation.startDate = journalDates[0];
+		generation.endDate = journalDates[journalDates.length - 1];
+	}
+
 	const candidates = buildCandidates(games);
 	const chronological = [...changelog].sort((a, b) => a.date.localeCompare(b.date));
 	let matched = 0;

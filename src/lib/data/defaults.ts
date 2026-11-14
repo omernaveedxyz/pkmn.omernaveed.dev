@@ -87,6 +87,8 @@ export function exampleData(): AppData {
 				id: genId,
 				number: 0,
 				name: 'Example Generation',
+				startDate: '2026-01-01',
+				endDate: '2026-02-01',
 				hardware: ['Example hardware — e.g. a handheld and a link cable'],
 				notes: [
 					'**This is an example.** It shows how a generation, its games, checklists and changelog fit together. Delete it whenever you like.'

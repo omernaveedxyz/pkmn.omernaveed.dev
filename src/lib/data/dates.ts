@@ -31,3 +31,24 @@ export function formatDate(iso: string): string {
 	if (Number.isNaN(date.getTime())) return iso;
 	return date.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
 }
+
+/** Whole calendar days between two ISO dates (DST-safe); null when invalid. */
+export function daysBetween(startISO: string, endISO: string): number | null {
+	const start = toDayNumber(startISO);
+	const end = toDayNumber(endISO);
+	if (start === null || end === null) return null;
+	return Math.max(0, end - start);
+}
+
+function toDayNumber(iso: string): number | null {
+	const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+	if (!match) return null;
+	const time = Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+	return Number.isNaN(time) ? null : Math.floor(time / 86_400_000);
+}
+
+/** "Jul 25, 2026 – Nov 6, 2026" or "Since Jul 25, 2026" when ongoing. */
+export function formatDateRange(startISO: string, endISO?: string): string {
+	if (!endISO) return `Since ${formatDate(startISO)}`;
+	return `${formatDate(startISO)} – ${formatDate(endISO)}`;
+}

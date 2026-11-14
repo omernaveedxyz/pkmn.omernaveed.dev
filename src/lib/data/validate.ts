@@ -44,6 +44,8 @@ function normalizeGeneration(raw: unknown): Generation {
 		id: str(obj.id) ?? uid(),
 		number: num(obj.number) ?? 1,
 		name: str(obj.name) ?? 'Generation',
+		startDate: isoDate(obj.startDate),
+		endDate: isoDate(obj.endDate),
 		hardware: strArray(obj.hardware),
 		notes: strArray(obj.notes),
 		references: Array.isArray(obj.references) ? obj.references.map(normalizeReference) : [],
@@ -137,6 +139,11 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function str(value: unknown): string | undefined {
 	return typeof value === 'string' ? value : undefined;
+}
+
+function isoDate(value: unknown): string | undefined {
+	const text = str(value);
+	return text && /^\d{4}-\d{2}-\d{2}$/.test(text) ? text : undefined;
 }
 
 function num(value: unknown): number | null {

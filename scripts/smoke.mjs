@@ -89,6 +89,8 @@ try {
 	await page.getByRole('link', { name: 'Example Generation' }).click();
 	await page.getByRole('heading', { name: 'Example Generation' }).waitFor();
 	remember('generation page renders');
+	await page.getByText('31 days').waitFor();
+	remember('generation calendar span renders');
 
 	await page.getByRole('link', { name: /Example Game A/ }).click();
 	await page.getByText('Pre-Badge 1 (Caught 10)').waitFor();
@@ -170,6 +172,8 @@ try {
 	await page.getByRole('link', { name: 'Generation 1' }).click();
 	await page.getByRole('link', { name: /Pokémon Red Version/ }).waitFor();
 	remember('generation overview lists all games');
+	await page.getByText('104 days').waitFor();
+	remember('generation calendar span seeded from the notes');
 
 	// Setting a date on a completed item without a journal line must add one.
 	await page.getByRole('link', { name: /Pokémon Yellow Version/ }).click();

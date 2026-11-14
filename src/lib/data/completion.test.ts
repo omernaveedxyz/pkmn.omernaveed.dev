@@ -4,6 +4,7 @@ import {
 	countsForItems,
 	displayState,
 	gamePlaytime,
+	generationCalendar,
 	generationCounts,
 	generationPlaytime,
 	nextUp,
@@ -120,6 +121,25 @@ describe('playtime', () => {
 		};
 		expect(generationPlaytime(generation)).toBe(150);
 		expect(generationCounts(generation).total).toBe(0);
+	});
+});
+
+describe('generationCalendar', () => {
+	it('computes calendar days and ongoing spans', () => {
+		const generation: Generation = {
+			id: 'g',
+			number: 1,
+			name: 'Generation 1',
+			hardware: [],
+			notes: [],
+			references: [],
+			games: [],
+			startDate: '2026-01-01',
+			endDate: '2026-02-01'
+		};
+		expect(generationCalendar(generation)).toEqual({ days: 31, ongoing: false });
+		expect(generationCalendar({ ...generation, endDate: undefined })?.ongoing).toBe(true);
+		expect(generationCalendar({ ...generation, startDate: undefined })).toBeNull();
 	});
 });
 

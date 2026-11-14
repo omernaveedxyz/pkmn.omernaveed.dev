@@ -1,4 +1,5 @@
 import type { AppData, ChecklistItem, Game, Generation, ItemState } from '../types';
+import { daysBetween, todayISO } from './dates';
 
 export interface Counts {
 	done: number;
@@ -87,6 +88,16 @@ export function gamePlaytime(game: Game): number | null {
 
 export function generationPlaytime(generation: Generation): number {
 	return generation.games.reduce((sum, game) => sum + (gamePlaytime(game) ?? 0), 0);
+}
+
+/** Calendar span of a generation: wall-clock days, ongoing when no end date. */
+export function generationCalendar(
+	generation: Generation
+): { days: number; ongoing: boolean } | null {
+	if (!generation.startDate) return null;
+	const days = daysBetween(generation.startDate, generation.endDate ?? todayISO());
+	if (days === null) return null;
+	return { days, ongoing: !generation.endDate };
 }
 
 export function totalPlaytime(data: AppData): number {

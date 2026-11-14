@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatPlaytime, parsePlaytime, todayISO } from './dates';
+import { daysBetween, formatDateRange, formatPlaytime, parsePlaytime, todayISO } from './dates';
 
 describe('formatPlaytime', () => {
 	it('formats minutes as H H MM M', () => {
@@ -33,5 +33,30 @@ describe('parsePlaytime', () => {
 describe('todayISO', () => {
 	it('returns a YYYY-MM-DD string', () => {
 		expect(todayISO()).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+	});
+});
+
+describe('daysBetween', () => {
+	it('counts whole calendar days without DST drift', () => {
+		expect(daysBetween('2026-07-25', '2026-11-06')).toBe(104);
+		expect(daysBetween('2026-01-01', '2026-02-01')).toBe(31);
+		expect(daysBetween('2026-01-01', '2026-01-01')).toBe(0);
+		expect(daysBetween('2026-11-06', '2026-01-01')).toBe(0);
+	});
+
+	it('rejects invalid dates', () => {
+		expect(daysBetween('nope', '2026-01-01')).toBeNull();
+	});
+});
+
+describe('formatDateRange', () => {
+	it('formats finished and ongoing ranges', () => {
+		const finished = formatDateRange('2026-01-01', '2026-02-01');
+		expect(finished).toContain('2026');
+		expect(finished).toContain('–');
+
+		const ongoing = formatDateRange('2026-01-01');
+		expect(ongoing.startsWith('Since ')).toBe(true);
+		expect(ongoing).toContain('2026');
 	});
 });
