@@ -56,10 +56,21 @@
 		const inputEl = event.currentTarget as HTMLInputElement;
 		const file = inputEl.files?.[0];
 		if (!file) return;
-		const result = tracker.importJSON(await readTextFile(file));
+		const result = await tracker.importBackupJSON(await readTextFile(file));
 		inputEl.value = '';
-		if (result.ok) toast.push('Backup imported.');
-		else toast.push(result.error ?? 'Import failed.', 'error');
+		if (!result.ok) {
+			toast.push(result.error ?? 'Import failed.', 'error');
+			return;
+		}
+		if (result.mediaError) {
+			toast.push('Backup imported, but the images could not be restored.');
+		} else if (result.restoredImages && result.restoredImages > 0) {
+			toast.push(
+				`Backup imported with ${result.restoredImages} image${result.restoredImages === 1 ? '' : 's'}.`
+			);
+		} else {
+			toast.push('Backup imported.');
+		}
 	}
 
 	async function removeGeneration(id: string, name: string) {

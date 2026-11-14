@@ -10,6 +10,7 @@ import type {
 	Reference
 } from '../types';
 import { displayState, gameCounts, generationCounts, overallCounts } from './completion';
+import { importBackupMedia } from './backup';
 import { todayISO } from './dates';
 import {
 	createChangelogEntry,
@@ -32,6 +33,9 @@ const CHANGELOG_SYNC_KEY = 'pkmn-changelog-sync-v1';
 export interface ImportResult {
 	ok: boolean;
 	error?: string;
+	/** null when the backup predates image support; number of images otherwise. */
+	restoredImages?: number | null;
+	mediaError?: boolean;
 }
 
 class TrackerStore {
@@ -550,6 +554,18 @@ class TrackerStore {
 		}
 	}
 
+	/** Restores tracker data and memory/icon images from a backup file. */
+	async importBackupJSON(raw: string): Promise<ImportResult> {
+		const result = this.importJSON(raw);
+		if (!result.ok) return result;
+		try {
+			const restoredImages = await importBackupMedia(raw, this.data);
+			return { ok: true, restoredImages };
+		} catch {
+			return { ok: true, restoredImages: null, mediaError: true };
+		}
+	}
+
 	loadExample(): void {
 		const example = exampleData();
 		this.data.generations = this.data.generations.filter(
@@ -561,7 +577,7 @@ class TrackerStore {
 		this.save();
 	}
 
-	resetAll(): void {
+	async resetAll(): Promise<void> {
 		this.data = emptyData();
 		try {
 			localStorage.removeItem(STORAGE_KEY);
@@ -570,7 +586,7 @@ class TrackerStore {
 			/* ignore */
 		}
 		this.lastExportedAt = null;
-		void clearImages();
+		await clearImages();
 	}
 
 	// ------------------------------------------------------------------- stats

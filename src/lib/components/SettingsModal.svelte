@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { Download, RotateCcw, Upload } from '@lucide/svelte';
 	import { goto } from '$app/navigation';
-	import { buildBackup, importBackupMedia } from '#lib/data/backup';
+	import { buildBackup } from '#lib/data/backup';
 	import { overallCounts } from '#lib/data/completion';
 	import { formatBytes, downloadBackup, readTextFile } from '#lib/data/io';
 	import { tracker } from '#lib/data/store.svelte';
@@ -67,23 +67,20 @@
 		importing = true;
 		try {
 			const text = await readTextFile(file);
-			const result = tracker.importJSON(text);
+			const result = await tracker.importBackupJSON(text);
 			if (!result.ok) {
 				toast.push(result.error ?? 'Import failed.', 'error');
 				return;
 			}
-			let mediaMessage = '';
-			try {
-				const restored = await importBackupMedia(text, tracker.data);
-				if (restored === null) {
-					mediaMessage = ' No images were included in this backup.';
-				} else if (restored > 0) {
-					mediaMessage = ` ${restored} image${restored === 1 ? '' : 's'} restored.`;
-				}
-			} catch {
-				mediaMessage = ' The tracker data imported, but the images could not be restored.';
+			let message = 'Backup imported — your tracker has been replaced.';
+			if (result.mediaError) {
+				message += ' The images could not be restored.';
+			} else if (result.restoredImages && result.restoredImages > 0) {
+				message += ` ${result.restoredImages} image${result.restoredImages === 1 ? '' : 's'} restored.`;
+			} else if (result.restoredImages === null) {
+				message += ' No images were included in this backup.';
 			}
-			toast.push(`Backup imported — your tracker has been replaced.${mediaMessage}`);
+			toast.push(message);
 			ui.closeSettings();
 			await goto('/');
 		} catch {
@@ -102,7 +99,7 @@
 			confirmLabel: 'Reset everything'
 		});
 		if (!ok) return;
-		tracker.resetAll();
+		await tracker.resetAll();
 		toast.push('All data cleared.');
 		ui.closeSettings();
 		await goto('/');
