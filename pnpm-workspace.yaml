@@ -1,3 +1,9 @@
 allowBuilds:
   esbuild: true
   workerd: true
+
+# Solo project: deploy immediately instead of waiting out pnpm's default 24h
+# registry cooldown, and trust the committed lockfile so CI installs don't
+# re-verify entries against the cooldown policy on a fresh clone.
+minimumReleaseAge: 0
+trustLockfile: true
