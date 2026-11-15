@@ -573,13 +573,58 @@ try {
 	await page.getByRole('button', { name: 'Elite Four team' }).click();
 	const viewer = page.getByRole('dialog', { name: 'Elite Four team' });
 	await viewer.locator('img[src^="blob:"]').waitFor();
+	if (!(await viewer.getByRole('button', { name: 'Next memory' }).isDisabled())) {
+		throw new Error('next should be disabled on the last memory');
+	}
+	if (await viewer.getByRole('button', { name: 'Previous memory' }).isDisabled()) {
+		throw new Error('previous should be enabled on the last memory');
+	}
 
 	await page.keyboard.press('ArrowRight');
-	await page.getByRole('dialog', { name: 'Diploma' }).locator('img[src^="blob:"]').waitFor();
+	await page.waitForTimeout(300);
+	if ((await page.getByRole('dialog', { name: 'Diploma' }).count()) > 0) {
+		throw new Error('right arrow wrapped to the first memory');
+	}
+	await viewer.locator('img[src^="blob:"]').waitFor();
+
+	await page.evaluate(() => {
+		const dialog = document.querySelector('[role="dialog"]');
+		if (!dialog) return;
+		const w = /** @type {any} */ (window);
+		w.__memoryFlash = false;
+		const observer = new MutationObserver(() => {
+			if (!dialog.querySelector('img[src^="blob:"]')) w.__memoryFlash = true;
+		});
+		observer.observe(dialog, {
+			childList: true,
+			subtree: true,
+			attributes: true,
+			attributeFilter: ['src']
+		});
+		w.__memoryObserver = observer;
+	});
+
 	await page.keyboard.press('ArrowLeft');
+	const diplomaViewer = page.getByRole('dialog', { name: 'Diploma' });
+	await diplomaViewer.locator('img[src^="blob:"]').waitFor();
+	const flashed = await page.evaluate(() => {
+		const w = /** @type {any} */ (window);
+		w.__memoryObserver?.disconnect();
+		return Boolean(w.__memoryFlash);
+	});
+	if (flashed) throw new Error('memory viewer flashed while changing images');
+	if (!(await diplomaViewer.getByRole('button', { name: 'Previous memory' }).isDisabled())) {
+		throw new Error('previous should be disabled on the first memory');
+	}
+	if (await diplomaViewer.getByRole('button', { name: 'Next memory' }).isDisabled()) {
+		throw new Error('next should be enabled on the first memory');
+	}
+	remember('arrow keys navigate memories without wrapping or flashing');
+
+	await page.keyboard.press('ArrowRight');
 	const viewerAgain = page.getByRole('dialog', { name: 'Elite Four team' });
 	await viewerAgain.locator('img[src^="blob:"]').waitFor();
-	remember('arrow keys navigate between memories');
+	remember('arrow keys move forward and backward');
 
 	await viewerAgain.getByRole('button', { name: 'Close' }).click();
 	remember('memory viewer opens');

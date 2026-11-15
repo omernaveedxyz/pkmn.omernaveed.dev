@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { ChevronLeft, ChevronRight, ImageOff } from '@lucide/svelte';
+	import { onDestroy } from 'svelte';
 	import type { Memory } from '#lib/types';
 	import { formatDate } from '#lib/data/dates';
 	import { formatBytes } from '#lib/data/io';
@@ -18,41 +19,73 @@
 
 	let url = $state<string | null>(null);
 	let status = $state<'loading' | 'ready' | 'missing'>('loading');
+	let currentUrl: string | null = null;
 
 	let index = $derived(memories.findIndex((candidate) => candidate.id === memory.id));
 	let canNavigate = $derived(memories.length > 1 && index >= 0);
+	let canPrevious = $derived(canNavigate && index > 0);
+	let canNext = $derived(canNavigate && index < memories.length - 1);
 
 	$effect(() => {
 		const id = memory.id;
 		let cancelled = false;
-		let created: string | null = null;
 
-		status = 'loading';
-		url = null;
-		loadImage(id)
-			.then((blob) => {
-				if (cancelled) return;
-				if (blob) {
-					created = URL.createObjectURL(blob);
-					url = created;
-					status = 'ready';
-				} else {
-					status = 'missing';
-				}
-			})
-			.catch(() => {
-				if (!cancelled) status = 'missing';
-			});
+		async function load() {
+			const blob = await loadImage(id);
+			if (cancelled) return;
+
+			if (!blob) {
+				const previous = currentUrl;
+				currentUrl = null;
+				url = null;
+				status = 'missing';
+				if (previous) URL.revokeObjectURL(previous);
+				return;
+			}
+
+			const nextUrl = URL.createObjectURL(blob);
+			const image = new Image();
+			image.src = nextUrl;
+			try {
+				// Decode before swapping so the old image stays visible (no blank flash).
+				await image.decode();
+			} catch {
+				/* decode is best-effort */
+			}
+			if (cancelled) {
+				URL.revokeObjectURL(nextUrl);
+				return;
+			}
+
+			const previous = currentUrl;
+			currentUrl = nextUrl;
+			url = nextUrl;
+			status = 'ready';
+			if (previous) URL.revokeObjectURL(previous);
+		}
+
+		load().catch(() => {
+			if (cancelled) return;
+			const previous = currentUrl;
+			currentUrl = null;
+			url = null;
+			status = 'missing';
+			if (previous) URL.revokeObjectURL(previous);
+		});
 
 		return () => {
 			cancelled = true;
-			if (created) URL.revokeObjectURL(created);
 		};
 	});
 
+	onDestroy(() => {
+		if (currentUrl) URL.revokeObjectURL(currentUrl);
+	});
+
 	function navigate(direction: -1 | 1) {
-		if (!canNavigate) return;
-		const next = memories[(index + direction + memories.length) % memories.length];
+		const nextIndex = index + direction;
+		if (nextIndex < 0 || nextIndex >= memories.length) return;
+		const next = memories[nextIndex];
 		if (next) onnavigate(next);
 	}
 
@@ -101,7 +134,8 @@
 				<button
 					type="button"
 					onclick={() => navigate(-1)}
-					class="absolute top-1/2 left-2 -translate-y-1/2 rounded-full bg-slate-950/55 p-2 text-white shadow-md backdrop-blur-sm transition-colors hover:bg-slate-950/80"
+					disabled={!canPrevious}
+					class="absolute top-1/2 left-2 -translate-y-1/2 rounded-full bg-slate-950/55 p-2 text-white shadow-md backdrop-blur-sm transition-colors hover:bg-slate-950/80 disabled:cursor-not-allowed disabled:opacity-25 disabled:hover:bg-slate-950/55"
 					aria-label="Previous memory"
 					title="Previous memory"
 				>
@@ -110,7 +144,8 @@
 				<button
 					type="button"
 					onclick={() => navigate(1)}
-					class="absolute top-1/2 right-2 -translate-y-1/2 rounded-full bg-slate-950/55 p-2 text-white shadow-md backdrop-blur-sm transition-colors hover:bg-slate-950/80"
+					disabled={!canNext}
+					class="absolute top-1/2 right-2 -translate-y-1/2 rounded-full bg-slate-950/55 p-2 text-white shadow-md backdrop-blur-sm transition-colors hover:bg-slate-950/80 disabled:cursor-not-allowed disabled:opacity-25 disabled:hover:bg-slate-950/55"
 					aria-label="Next memory"
 					title="Next memory"
 				>
