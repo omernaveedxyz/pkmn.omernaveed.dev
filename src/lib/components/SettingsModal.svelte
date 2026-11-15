@@ -7,6 +7,7 @@
 	import { downloadBackup, downloadBlob, formatBytes } from '#lib/data/io';
 	import { tracker } from '#lib/data/store.svelte';
 	import { confirmDialog } from '#lib/ui/confirm.svelte';
+	import { importSummary } from '#lib/ui/import-summary';
 	import { ui } from '#lib/ui/state.svelte';
 	import { toast } from '#lib/ui/toast.svelte';
 	import { btnDanger, btnPrimary, btnSecondary } from '#lib/ui/classes';
@@ -104,15 +105,7 @@
 				toast.push(result.error ?? 'Import failed.', 'error');
 				return;
 			}
-			let message = 'Backup imported — your tracker has been replaced.';
-			if (result.mediaError) {
-				message += ' The images could not be restored.';
-			} else if (result.restoredImages && result.restoredImages > 0) {
-				message += ` ${result.restoredImages} image${result.restoredImages === 1 ? '' : 's'} restored.`;
-			} else if (result.restoredImages === null) {
-				message += ' No images were included in this backup.';
-			}
-			toast.push(message);
+			toast.push(importSummary(result));
 			ui.closeSettings();
 			await goto('/');
 		} catch {

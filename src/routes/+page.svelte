@@ -30,12 +30,14 @@
 	import { readBackupFile } from '#lib/data/backup';
 	import { genAccent } from '#lib/ui/accents';
 	import { btnGhost, btnPrimary, btnSecondary, card, iconButton } from '#lib/ui/classes';
+	import { importSummary } from '#lib/ui/import-summary';
 	import { ui } from '#lib/ui/state.svelte';
 	import { toast } from '#lib/ui/toast.svelte';
 	import { confirmDialog } from '#lib/ui/confirm.svelte';
 
 	let genDialog = $state<{ open: boolean; editing?: string }>({ open: false });
 	let importInput = $state<HTMLInputElement | null>(null);
+	let importing = $state(false);
 
 	let generations = $derived(tracker.generationsSorted());
 	let counts = $derived(overallCounts(tracker.data));
@@ -58,21 +60,20 @@
 		const inputEl = event.currentTarget as HTMLInputElement;
 		const file = inputEl.files?.[0];
 		if (!file) return;
-		const contents = await readBackupFile(file);
-		const result = await tracker.importBackupJSON(contents.dataJson, contents.media);
-		inputEl.value = '';
-		if (!result.ok) {
-			toast.push(result.error ?? 'Import failed.', 'error');
-			return;
-		}
-		if (result.mediaError) {
-			toast.push('Backup imported, but the images could not be restored.');
-		} else if (result.restoredImages && result.restoredImages > 0) {
-			toast.push(
-				`Backup imported with ${result.restoredImages} image${result.restoredImages === 1 ? '' : 's'}.`
-			);
-		} else {
-			toast.push('Backup imported.');
+		importing = true;
+		try {
+			const contents = await readBackupFile(file);
+			const result = await tracker.importBackupJSON(contents.dataJson, contents.media);
+			if (!result.ok) {
+				toast.push(result.error ?? 'Import failed.', 'error');
+				return;
+			}
+			toast.push(importSummary(result, false));
+		} catch {
+			toast.push('Could not read that file.', 'error');
+		} finally {
+			importing = false;
+			inputEl.value = '';
 		}
 	}
 
@@ -150,7 +151,7 @@
 		</div>
 
 		<p class="mt-4 text-center text-xs text-slate-500 dark:text-slate-400">
-			Already tracking elsewhere? Export from your other browser and import the JSON here.
+			Already tracking elsewhere? Export from your other browser and import the backup here.
 		</p>
 	</div>
 {:else}
@@ -361,4 +362,20 @@
 			genDialog = { open: false };
 		}}
 	/>
+{/if}
+
+{#if importing}
+	<div
+		class="fixed inset-0 z-50 flex flex-col items-center justify-center gap-3 bg-white/85 backdrop-blur-sm dark:bg-slate-950/85"
+		role="status"
+		aria-live="polite"
+	>
+		<span
+			class="size-8 animate-spin rounded-full border-2 border-slate-300 border-t-slate-800 dark:border-slate-700 dark:border-t-slate-200"
+		></span>
+		<p class="text-sm font-semibold">Restoring your backup and images…</p>
+		<p class="text-xs text-slate-500 dark:text-slate-400">
+			This only takes a moment. Please don't navigate away.
+		</p>
+	</div>
 {/if}

@@ -22,21 +22,36 @@
 
 	onMount(() => {
 		let cancelled = false;
-		loadImage(memory.id)
-			.then((blob) => {
-				if (cancelled) return;
-				if (blob) {
-					url = URL.createObjectURL(blob);
-					status = 'ready';
-				} else {
-					status = 'missing';
-				}
-			})
-			.catch(() => {
-				if (!cancelled) status = 'missing';
-			});
+		let timer: ReturnType<typeof setTimeout> | undefined;
+		let attempts = 0;
+
+		const attempt = () => {
+			loadImage(memory.id)
+				.then((blob) => {
+					if (cancelled) return;
+					if (blob) {
+						url = URL.createObjectURL(blob);
+						status = 'ready';
+						return;
+					}
+					// A backup import may still be writing images to IndexedDB, so
+					// retry briefly before declaring the image missing.
+					attempts += 1;
+					if (attempts < 5) {
+						timer = setTimeout(attempt, 400);
+					} else {
+						status = 'missing';
+					}
+				})
+				.catch(() => {
+					if (!cancelled) status = 'missing';
+				});
+		};
+
+		attempt();
 		return () => {
 			cancelled = true;
+			if (timer) clearTimeout(timer);
 			if (url) URL.revokeObjectURL(url);
 		};
 	});

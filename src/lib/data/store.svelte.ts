@@ -45,6 +45,8 @@ export interface ImportResult {
 	error?: string;
 	/** null when the backup predates image support; number of images otherwise. */
 	restoredImages?: number | null;
+	/** How many images the backup contained (zip/legacy with media). */
+	expectedImages?: number;
 	mediaError?: boolean;
 }
 
@@ -814,12 +816,23 @@ class TrackerStore {
 		const result = this.importJSON(raw);
 		if (!result.ok) return result;
 		try {
-			const restoredImages =
-				media !== undefined
-					? await applyBackupMedia(media, this.data)
-					: await importBackupMedia(raw, this.data);
-			return { ok: true, restoredImages };
-		} catch {
+			if (media !== undefined) {
+				const restored = await applyBackupMedia(media, this.data);
+				return {
+					ok: true,
+					restoredImages: restored.restored,
+					expectedImages: restored.expected
+				};
+			}
+			const restored = await importBackupMedia(raw, this.data);
+			if (restored === null) return { ok: true, restoredImages: null };
+			return {
+				ok: true,
+				restoredImages: restored.restored,
+				expectedImages: restored.expected
+			};
+		} catch (error) {
+			console.error('Could not restore backup images', error);
 			return { ok: true, restoredImages: null, mediaError: true };
 		}
 	}

@@ -1,6 +1,6 @@
 import { strFromU8, strToU8, unzipSync, zipSync, type Zippable } from 'fflate';
 import type { AppData } from '../types';
-import { base64ToBlob, clearImages, compressImage, loadImage, saveImage } from './media';
+import { base64ToBlob, compressImage, deleteImages, listImageIds, loadImage, saveImage } from './media';
 
 const BACKUP_FORMAT = 'pkmn-tracker-backup';
 const BACKUP_VERSION = 2;
@@ -22,6 +22,11 @@ export interface OptimizeResult {
 	before: number;
 	after: number;
 	sizes: Record<string, number>;
+}
+
+export interface MediaRestoreResult {
+	restored: number;
+	expected: number;
 }
 
 const EXTENSIONS: Record<string, string> = {
@@ -119,34 +124,68 @@ export async function readBackupFile(file: File): Promise<BackupContents> {
 			media.push({ id, mimeType: type, blob: new Blob([fileBytes], { type }) });
 		}
 
+		// Fallback: if the manifest is missing (re-zipped backup), derive images
+		// from the media/ folder names.
+		if (media.length === 0) {
+			for (const [name, fileBytes] of Object.entries(entries)) {
+				if (!name.startsWith('media/') || !fileBytes) continue;
+				const base = name.slice('media/'.length);
+				const dot = base.lastIndexOf('.');
+				const id = dot > 0 ? base.slice(0, dot) : base;
+				const extension = dot > 0 ? base.slice(dot + 1).toLowerCase() : '';
+				const type =
+					extension === 'webp'
+						? 'image/webp'
+						: extension === 'png'
+							? 'image/png'
+							: extension === 'jpg' || extension === 'jpeg'
+								? 'image/jpeg'
+								: extension === 'gif'
+									? 'image/gif'
+									: 'application/octet-stream';
+				media.push({ id, mimeType: type, blob: new Blob([fileBytes], { type }) });
+			}
+		}
+
 		return { dataJson, media };
 	}
 
 	return { dataJson: new TextDecoder().decode(bytes), media: undefined };
 }
 
-/** Restores extracted binary media into IndexedDB, replacing existing images. */
+/**
+ * Restores extracted binary media into IndexedDB. Writes first, then prunes
+ * images that the imported data no longer references, so a failed write cannot
+ * wipe the existing library.
+ */
 export async function applyBackupMedia(
 	entries: BackupMediaEntry[],
 	data: AppData
-): Promise<number> {
+): Promise<MediaRestoreResult> {
 	const validIds = new Set(mediaIds(data));
-	await clearImages();
+	const validEntries = entries.filter((entry) => validIds.has(entry.id));
 
 	let restored = 0;
-	for (const entry of entries) {
-		if (!validIds.has(entry.id)) continue;
+	for (const entry of validEntries) {
 		await saveImage(entry.id, entry.blob);
 		restored += 1;
 	}
-	return restored;
+
+	const existing = await listImageIds();
+	const orphans = existing.filter((id) => !validIds.has(id));
+	if (orphans.length > 0) await deleteImages(orphans);
+
+	return { restored, expected: validEntries.length };
 }
 
 /**
  * Restores images from a legacy JSON backup. Returns null when the backup
  * predates image support (no `media` field), in which case images are kept.
  */
-export async function importBackupMedia(raw: string, data: AppData): Promise<number | null> {
+export async function importBackupMedia(
+	raw: string,
+	data: AppData
+): Promise<MediaRestoreResult | null> {
 	let parsed: unknown;
 	try {
 		parsed = JSON.parse(raw);

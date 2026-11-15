@@ -54,6 +54,17 @@ export async function deleteImages(ids: string[]): Promise<void> {
 	});
 }
 
+export async function listImageIds(): Promise<string[]> {
+	const database = await openDatabase();
+	return new Promise((resolve) => {
+		const transaction = database.transaction(STORE_NAME, 'readonly');
+		const request = transaction.objectStore(STORE_NAME).getAllKeys();
+		request.onsuccess = () =>
+			resolve(request.result.filter((key): key is string => typeof key === 'string'));
+		request.onerror = () => resolve([]);
+	});
+}
+
 export async function clearImages(): Promise<void> {
 	const database = await openDatabase();
 	await new Promise<void>((resolve) => {
