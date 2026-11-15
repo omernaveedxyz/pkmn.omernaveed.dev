@@ -27,6 +27,8 @@ export interface OptimizeResult {
 export interface MediaRestoreResult {
 	restored: number;
 	expected: number;
+	/** Images that could only be kept in memory (private browsing, no IDB). */
+	volatile: number;
 }
 
 const EXTENSIONS: Record<string, string> = {
@@ -166,8 +168,10 @@ export async function applyBackupMedia(
 	const validEntries = entries.filter((entry) => validIds.has(entry.id));
 
 	let restored = 0;
+	let volatile = 0;
 	for (const entry of validEntries) {
-		await saveImage(entry.id, entry.blob);
+		const storage = await saveImage(entry.id, entry.blob);
+		if (storage === 'volatile') volatile += 1;
 		restored += 1;
 	}
 
@@ -175,7 +179,7 @@ export async function applyBackupMedia(
 	const orphans = existing.filter((id) => !validIds.has(id));
 	if (orphans.length > 0) await deleteImages(orphans);
 
-	return { restored, expected: validEntries.length };
+	return { restored, expected: validEntries.length, volatile };
 }
 
 /**

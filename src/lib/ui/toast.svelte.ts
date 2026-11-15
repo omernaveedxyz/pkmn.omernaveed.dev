@@ -11,10 +11,10 @@ export interface Toast {
 class ToastStore {
 	toasts = $state<Toast[]>([]);
 
-	push(text: string, tone: ToastTone = 'success'): void {
+	push(text: string, tone: ToastTone = 'success', duration = 4000): void {
 		const id = uid(6);
 		this.toasts = [...this.toasts, { id, text, tone }];
-		setTimeout(() => this.dismiss(id), 4000);
+		setTimeout(() => this.dismiss(id), duration);
 	}
 
 	dismiss(id: string): void {

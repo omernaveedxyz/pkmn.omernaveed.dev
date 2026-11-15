@@ -90,6 +90,9 @@ pnpm dev             # http://localhost:5173
 - Memories display in the order you arrange them (new images are appended), not by date.
 - Images are resized to 1280px and stored as WebP in this browser's **IndexedDB** (localStorage is
   only used for the tracker JSON). Uploaded game icons are stored the same way.
+- **Private browsing windows do not keep data**: Safari blocks image storage there entirely and every
+  browser erases the tracker when the private window closes. Use a normal window for real tracking;
+  images imported in a private window are kept in memory for that session only.
 - Every game's icon can be customised from its edit form: paste an image URL, enter a Pokédex
   number, or upload an image. Leave it blank to keep the automatic mascot sprite.
 - Full backups are `.zip` archives with the tracker JSON plus image files (no base64 expansion);

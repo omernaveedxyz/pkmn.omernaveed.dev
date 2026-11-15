@@ -109,8 +109,15 @@
 			try {
 				const id = uid();
 				const image = await compressImage(iconFile, 512, 0.85);
-				await saveImage(id, image.blob);
+				const storage = await saveImage(id, image.blob);
 				icon = { kind: 'media', value: id };
+				if (storage === 'volatile') {
+					toast.push(
+						'Icon saved for this session only — this browser blocked permanent image storage.',
+						'info',
+						12000
+					);
+				}
 			} catch {
 				toast.push('Could not save the icon image.', 'error');
 				busy = false;

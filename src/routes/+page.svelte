@@ -68,7 +68,11 @@
 				toast.push(result.error ?? 'Import failed.', 'error');
 				return;
 			}
-			toast.push(importSummary(result, false));
+			toast.push(
+				importSummary(result, false),
+				result.mediaError ? 'error' : result.volatileImages ? 'info' : 'success',
+				result.volatileImages ? 12000 : undefined
+			);
 		} catch {
 			toast.push('Could not read that file.', 'error');
 		} finally {

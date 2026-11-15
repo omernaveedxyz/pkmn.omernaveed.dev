@@ -41,12 +41,14 @@
 
 		busy = true;
 		const saved: string[] = [];
+		let volatileCount = 0;
 		try {
 			const additions: Memory[] = [];
 			for (const file of files) {
 				const id = uid();
 				const image = await compressImage(file);
-				await saveImage(id, image.blob);
+				const storage = await saveImage(id, image.blob);
+				if (storage === 'volatile') volatileCount += 1;
 				saved.push(id);
 				additions.push({
 					id,
@@ -60,7 +62,15 @@
 				});
 			}
 			tracker.addMemories(genId, gameId, additions);
-			toast.push(additions.length === 1 ? 'Memory added.' : `${additions.length} memories added.`);
+			if (volatileCount > 0) {
+				toast.push(
+					'Memory added, but this browser blocked permanent image storage (private browsing does this). The image will disappear when you close this window.',
+					'info',
+					12000
+				);
+			} else {
+				toast.push(additions.length === 1 ? 'Memory added.' : `${additions.length} memories added.`);
+			}
 			onclose();
 		} catch {
 			await deleteImages(saved);

@@ -4,6 +4,20 @@ const DB_VERSION = 1;
 
 let databasePromise: Promise<IDBDatabase> | null = null;
 
+/**
+ * Images that could not be written to IndexedDB stay here for the current
+ * session. Safari private browsing refuses Blob writes (WebKit bug 198278), and
+ * an in-memory copy at least keeps imports and uploads visible until reload.
+ */
+const volatileImages = new Map<string, Blob>();
+
+export type ImageStorage = 'persistent' | 'volatile';
+
+interface StoredImage {
+	type: string;
+	data: ArrayBuffer;
+}
+
 function openDatabase(): Promise<IDBDatabase> {
 	if (databasePromise) return databasePromise;
 	databasePromise = new Promise((resolve, reject) => {
@@ -21,58 +35,130 @@ function openDatabase(): Promise<IDBDatabase> {
 	return databasePromise;
 }
 
-export async function saveImage(id: string, blob: Blob): Promise<void> {
-	const database = await openDatabase();
-	await new Promise<void>((resolve, reject) => {
-		const transaction = database.transaction(STORE_NAME, 'readwrite');
-		transaction.objectStore(STORE_NAME).put(blob, id);
-		transaction.oncomplete = () => resolve();
-		transaction.onerror = () =>
-			reject(transaction.error ?? new Error('Could not save the image.'));
-	});
+async function toStoredImage(blob: Blob): Promise<StoredImage> {
+	return {
+		type: blob.type || 'application/octet-stream',
+		data: await blob.arrayBuffer()
+	};
+}
+
+/** Reads both the current ArrayBuffer records and legacy Blob records. */
+function fromStoredImage(value: unknown): Blob | null {
+	if (value instanceof Blob) return value;
+	if (value instanceof ArrayBuffer) {
+		return new Blob([value], { type: 'application/octet-stream' });
+	}
+	if (value && typeof value === 'object') {
+		const { type, data } = value as { type?: unknown; data?: unknown };
+		const mimeType = typeof type === 'string' ? type : 'application/octet-stream';
+		if (data instanceof ArrayBuffer) return new Blob([data], { type: mimeType });
+		if (ArrayBuffer.isView(data)) {
+			const bytes = new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
+			const copy = new Uint8Array(bytes.length);
+			copy.set(bytes);
+			return new Blob([copy], { type: mimeType });
+		}
+	}
+	return null;
+}
+
+/**
+ * Stores an image. Returns `volatile` when IndexedDB rejects the write (Safari
+ * private browsing), in which case the image is kept in memory for the session.
+ */
+export async function saveImage(id: string, blob: Blob): Promise<ImageStorage> {
+	const stored = await toStoredImage(blob);
+	try {
+		const database = await openDatabase();
+		await new Promise<void>((resolve, reject) => {
+			const transaction = database.transaction(STORE_NAME, 'readwrite');
+			// ArrayBuffers survive Safari's private-browsing Blob restriction.
+			transaction.objectStore(STORE_NAME).put(stored, id);
+			transaction.oncomplete = () => resolve();
+			transaction.onerror = () =>
+				reject(transaction.error ?? new Error('Could not save the image.'));
+		});
+		volatileImages.delete(id);
+		return 'persistent';
+	} catch {
+		volatileImages.set(id, blob);
+		return 'volatile';
+	}
 }
 
 export async function loadImage(id: string): Promise<Blob | null> {
-	const database = await openDatabase();
-	return new Promise((resolve) => {
-		const transaction = database.transaction(STORE_NAME, 'readonly');
-		const request = transaction.objectStore(STORE_NAME).get(id);
-		request.onsuccess = () => resolve(request.result instanceof Blob ? request.result : null);
-		request.onerror = () => resolve(null);
-	});
+	// A volatile copy is always the newest version: it is only kept when the
+	// IndexedDB write failed.
+	const volatile = volatileImages.get(id);
+	if (volatile) return volatile;
+	try {
+		const database = await openDatabase();
+		const value = await new Promise<unknown>((resolve) => {
+			const transaction = database.transaction(STORE_NAME, 'readonly');
+			const request = transaction.objectStore(STORE_NAME).get(id);
+			request.onsuccess = () => resolve(request.result);
+			request.onerror = () => resolve(null);
+		});
+		return fromStoredImage(value);
+	} catch {
+		return null;
+	}
 }
 
 export async function deleteImages(ids: string[]): Promise<void> {
 	if (ids.length === 0) return;
-	const database = await openDatabase();
-	await new Promise<void>((resolve) => {
-		const transaction = database.transaction(STORE_NAME, 'readwrite');
-		const store = transaction.objectStore(STORE_NAME);
-		for (const id of ids) store.delete(id);
-		transaction.oncomplete = () => resolve();
-		transaction.onerror = () => resolve();
-	});
+	for (const id of ids) volatileImages.delete(id);
+	try {
+		const database = await openDatabase();
+		await new Promise<void>((resolve) => {
+			const transaction = database.transaction(STORE_NAME, 'readwrite');
+			const store = transaction.objectStore(STORE_NAME);
+			for (const id of ids) store.delete(id);
+			transaction.oncomplete = () => resolve();
+			transaction.onerror = () => resolve();
+		});
+	} catch {
+		/* ignore missing database */
+	}
 }
 
 export async function listImageIds(): Promise<string[]> {
-	const database = await openDatabase();
-	return new Promise((resolve) => {
-		const transaction = database.transaction(STORE_NAME, 'readonly');
-		const request = transaction.objectStore(STORE_NAME).getAllKeys();
-		request.onsuccess = () =>
-			resolve(request.result.filter((key): key is string => typeof key === 'string'));
-		request.onerror = () => resolve([]);
-	});
+	const ids = new Set(volatileImages.keys());
+	try {
+		const database = await openDatabase();
+		const stored = await new Promise<IDBValidKey[]>((resolve) => {
+			const transaction = database.transaction(STORE_NAME, 'readonly');
+			const request = transaction.objectStore(STORE_NAME).getAllKeys();
+			request.onsuccess = () => resolve(request.result);
+			request.onerror = () => resolve([]);
+		});
+		for (const key of stored) {
+			if (typeof key === 'string') ids.add(key);
+		}
+	} catch {
+		/* ignore missing database */
+	}
+	return [...ids];
 }
 
 export async function clearImages(): Promise<void> {
-	const database = await openDatabase();
-	await new Promise<void>((resolve) => {
-		const transaction = database.transaction(STORE_NAME, 'readwrite');
-		transaction.objectStore(STORE_NAME).clear();
-		transaction.oncomplete = () => resolve();
-		transaction.onerror = () => resolve();
-	});
+	volatileImages.clear();
+	try {
+		const database = await openDatabase();
+		await new Promise<void>((resolve) => {
+			const transaction = database.transaction(STORE_NAME, 'readwrite');
+			transaction.objectStore(STORE_NAME).clear();
+			transaction.oncomplete = () => resolve();
+			transaction.onerror = () => resolve();
+		});
+	} catch {
+		/* ignore missing database */
+	}
+}
+
+/** Number of images currently held only in memory for this session. */
+export function volatileImageCount(): number {
+	return volatileImages.size;
 }
 
 export interface CompressedImage {

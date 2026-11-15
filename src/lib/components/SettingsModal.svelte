@@ -105,7 +105,11 @@
 				toast.push(result.error ?? 'Import failed.', 'error');
 				return;
 			}
-			toast.push(importSummary(result));
+			toast.push(
+				importSummary(result),
+				result.mediaError ? 'error' : result.volatileImages ? 'info' : 'success',
+				result.volatileImages ? 12000 : undefined
+			);
 			ui.closeSettings();
 			await goto('/');
 		} catch {
@@ -197,6 +201,8 @@
 				Full backups are <span class="font-semibold">.zip</span> archives containing the tracker JSON
 				plus your image files (much smaller than embedding them in JSON). Data-only is a small JSON
 				file without images. Importing either replaces what is stored in this browser.
+				<span class="font-semibold">Private browsing windows erase everything when closed</span> and
+				may block image storage, so use a normal window for tracking.
 			</p>
 		</section>
 

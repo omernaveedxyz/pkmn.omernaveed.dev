@@ -34,4 +34,12 @@ describe('importSummary', () => {
 			'Backup imported with 1 image.'
 		);
 	});
+
+	it('explains images kept only in memory', () => {
+		expect(
+			importSummary({ ok: true, restoredImages: 30, expectedImages: 30, volatileImages: 30 })
+		).toBe(
+			'Backup imported — your tracker has been replaced with 30 images, but this browser blocked permanent image storage (private browsing does this). They will disappear when you close this window, and private windows erase the rest of the tracker too — open the site in a normal window to keep everything.'
+		);
+	});
 });

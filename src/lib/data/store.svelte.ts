@@ -47,6 +47,8 @@ export interface ImportResult {
 	restoredImages?: number | null;
 	/** How many images the backup contained (zip/legacy with media). */
 	expectedImages?: number;
+	/** How many restored images could only be kept in memory. */
+	volatileImages?: number;
 	mediaError?: boolean;
 }
 
@@ -821,7 +823,8 @@ class TrackerStore {
 				return {
 					ok: true,
 					restoredImages: restored.restored,
-					expectedImages: restored.expected
+					expectedImages: restored.expected,
+					volatileImages: restored.volatile
 				};
 			}
 			const restored = await importBackupMedia(raw, this.data);
@@ -829,7 +832,8 @@ class TrackerStore {
 			return {
 				ok: true,
 				restoredImages: restored.restored,
-				expectedImages: restored.expected
+				expectedImages: restored.expected,
+				volatileImages: restored.volatile
 			};
 		} catch (error) {
 			console.error('Could not restore backup images', error);
