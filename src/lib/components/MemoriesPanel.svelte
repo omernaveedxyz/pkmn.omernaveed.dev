@@ -81,5 +81,10 @@
 {/if}
 
 {#if viewing}
-	<MemoryViewer memory={viewing} onclose={() => (viewing = null)} />
+	<MemoryViewer
+		memory={viewing}
+		{memories}
+		onnavigate={(memory) => (viewing = memory)}
+		onclose={() => (viewing = null)}
+	/>
 {/if}

@@ -573,7 +573,15 @@ try {
 	await page.getByRole('button', { name: 'Elite Four team' }).click();
 	const viewer = page.getByRole('dialog', { name: 'Elite Four team' });
 	await viewer.locator('img[src^="blob:"]').waitFor();
-	await viewer.getByRole('button', { name: 'Close' }).click();
+
+	await page.keyboard.press('ArrowRight');
+	await page.getByRole('dialog', { name: 'Diploma' }).locator('img[src^="blob:"]').waitFor();
+	await page.keyboard.press('ArrowLeft');
+	const viewerAgain = page.getByRole('dialog', { name: 'Elite Four team' });
+	await viewerAgain.locator('img[src^="blob:"]').waitFor();
+	remember('arrow keys navigate between memories');
+
+	await viewerAgain.getByRole('button', { name: 'Close' }).click();
 	remember('memory viewer opens');
 
 	await page.getByRole('navigation').getByRole('link', { name: 'Dashboard' }).click();
