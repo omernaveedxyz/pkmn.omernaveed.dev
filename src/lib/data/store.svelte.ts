@@ -13,7 +13,13 @@ import type {
 	Reference
 } from '../types';
 import { displayState, gameCounts, generationCounts, overallCounts } from './completion';
-import { importBackupMedia } from './backup';
+import {
+	applyBackupMedia,
+	importBackupMedia,
+	optimizeMedia,
+	type BackupMediaEntry,
+	type OptimizeResult
+} from './backup';
 import { todayISO } from './dates';
 import {
 	createChangelogEntry,
@@ -725,6 +731,21 @@ class TrackerStore {
 		this.save();
 	}
 
+	/** Re-encodes stored images at a smaller size; updates memory size metadata. */
+	async optimizeImages(): Promise<OptimizeResult> {
+		const result = await optimizeMedia(this.data);
+		for (const generation of this.data.generations) {
+			for (const game of generation.games) {
+				for (const memory of game.memories) {
+					const size = result.sizes[memory.id];
+					if (typeof size === 'number') memory.sizeBytes = size;
+				}
+			}
+		}
+		this.save();
+		return result;
+	}
+
 	// --------------------------------------------------------------- changelog
 
 	addEntry(text: string, date = todayISO()): ChangelogEntry | null {
@@ -789,11 +810,14 @@ class TrackerStore {
 	}
 
 	/** Restores tracker data and memory/icon images from a backup file. */
-	async importBackupJSON(raw: string): Promise<ImportResult> {
+	async importBackupJSON(raw: string, media?: BackupMediaEntry[]): Promise<ImportResult> {
 		const result = this.importJSON(raw);
 		if (!result.ok) return result;
 		try {
-			const restoredImages = await importBackupMedia(raw, this.data);
+			const restoredImages =
+				media !== undefined
+					? await applyBackupMedia(media, this.data)
+					: await importBackupMedia(raw, this.data);
 			return { ok: true, restoredImages };
 		} catch {
 			return { ok: true, restoredImages: null, mediaError: true };

@@ -11,6 +11,7 @@
 import { spawn } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { unzipSync } from 'fflate';
 import { chromium } from 'playwright';
 
 const PORT = 4173;
@@ -153,9 +154,11 @@ try {
 		page.getByRole('button', { name: /Export backup/ }).click()
 	]);
 	const filename = download.suggestedFilename();
-	if (!/^pkmn-tracker-\d{4}-\d{2}-\d{2}\.json$/.test(filename)) {
+	if (!/^pkmn-tracker-\d{4}-\d{2}-\d{2}\.zip$/.test(filename)) {
 		throw new Error(`unexpected export filename: ${filename}`);
 	}
+	const firstZip = unzipSync(new Uint8Array(readFileSync(await download.path())));
+	if (!firstZip['data.json']) throw new Error('export archive is missing data.json');
 	remember(`export downloads ${filename}`);
 
 	await page.getByRole('button', { name: 'Reset everything' }).click();
@@ -525,12 +528,35 @@ try {
 		page.waitForEvent('download'),
 		page.getByRole('button', { name: /Export backup/ }).click()
 	]);
+	const backupFilename = mediaDownload.suggestedFilename();
+	if (!/^pkmn-tracker-\d{4}-\d{2}-\d{2}\.zip$/.test(backupFilename)) {
+		throw new Error(`unexpected backup filename: ${backupFilename}`);
+	}
 	const backupPath = await mediaDownload.path();
-	const backup = JSON.parse(readFileSync(backupPath, 'utf8'));
-	if (!Array.isArray(backup.media) || backup.media.length !== 2) {
-		throw new Error('backup did not include the memory images');
+	const zipEntries = unzipSync(new Uint8Array(readFileSync(backupPath)));
+	const mediaFiles = Object.keys(zipEntries).filter((name) => name.startsWith('media/'));
+	if (mediaFiles.length !== 2) {
+		throw new Error(`backup should include 2 image files, found ${mediaFiles.length}`);
+	}
+	const manifestBytes = zipEntries['manifest.json'];
+	if (!manifestBytes) throw new Error('backup is missing manifest.json');
+	const manifest = JSON.parse(new TextDecoder().decode(manifestBytes));
+	if (!Array.isArray(manifest.media) || manifest.media.length !== 2) {
+		throw new Error('backup manifest did not list the images');
 	}
 	remember('backup includes memory images');
+
+	const [dataDownload] = await Promise.all([
+		page.waitForEvent('download'),
+		page.getByRole('button', { name: /Export data only/ }).click()
+	]);
+	const dataOnlyFilename = dataDownload.suggestedFilename();
+	if (!/^pkmn-tracker-\d{4}-\d{2}-\d{2}\.json$/.test(dataOnlyFilename)) {
+		throw new Error(`unexpected data-only filename: ${dataOnlyFilename}`);
+	}
+	const dataOnly = JSON.parse(readFileSync(await dataDownload.path(), 'utf8'));
+	if ('media' in dataOnly) throw new Error('data-only export should not include images');
+	remember('data-only export omits images');
 
 	await page.getByRole('button', { name: 'Reset everything' }).click();
 	await page

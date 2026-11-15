@@ -77,8 +77,8 @@ export interface CompressedImage {
  */
 export async function compressImage(
 	file: File,
-	maxDimension = 1600,
-	quality = 0.82
+	maxDimension = 1280,
+	quality = 0.78
 ): Promise<CompressedImage> {
 	let bitmap: ImageBitmap | null = null;
 	try {

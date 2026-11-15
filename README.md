@@ -35,9 +35,11 @@ pnpm dev             # http://localhost:5173
 ## How data works
 
 - Everything is stored under one `localStorage` key (`pkmn-tracker-data`) in the browser you use.
-- **Export regularly** (Settings → Export backup). Clearing browser data, switching browsers or
-  losing the device loses progress otherwise.
-- Importing a backup replaces the current browser's data (with a confirmation step).
+- **Export regularly** (Settings → Export backup, a `.zip` with images). Clearing browser data,
+  switching browsers, or losing the device loses progress otherwise.
+- A data-only JSON export is available for quick, small backups without images.
+- Importing a backup replaces the current browser's data (with a confirmation step); both zip and
+  legacy JSON backups are supported.
 - `schemaVersion` is stored with the data so future format migrations can be applied.
 
 ### Pages
@@ -86,11 +88,13 @@ pnpm dev             # http://localhost:5173
   the first/last image instead of wrapping), and edit, delete, or reorder them with the arrow
   controls. Navigation swaps images without a blank flash.
 - Memories display in the order you arrange them (new images are appended), not by date.
-- Images are resized to 1600px and stored as WebP in this browser's **IndexedDB** (localStorage is
+- Images are resized to 1280px and stored as WebP in this browser's **IndexedDB** (localStorage is
   only used for the tracker JSON). Uploaded game icons are stored the same way.
 - Every game's icon can be customised from its edit form: paste an image URL, enter a Pokédex
   number, or upload an image. Leave it blank to keep the automatic mascot sprite.
-- Exported backups include all memory and icon images as base64, and importing restores them.
+- Full backups are `.zip` archives with the tracker JSON plus image files (no base64 expansion);
+  importing restores both. `Settings → Optimize stored images` re-encodes existing images to shrink
+  storage and future backups.
 - `/changelog` — date-grouped journal; completed items are logged automatically
 - `/about` — the personal challenge rules (markdown, stored with your data)
 

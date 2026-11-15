@@ -1,9 +1,10 @@
 <script lang="ts">
-	import { Download, RotateCcw, Upload } from '@lucide/svelte';
+	import { Download, RotateCcw, Sparkles, Upload } from '@lucide/svelte';
 	import { goto } from '$app/navigation';
-	import { buildBackup } from '#lib/data/backup';
+	import { buildBackupZip, readBackupFile } from '#lib/data/backup';
 	import { overallCounts } from '#lib/data/completion';
-	import { formatBytes, downloadBackup, readTextFile } from '#lib/data/io';
+	import { todayISO } from '#lib/data/dates';
+	import { downloadBackup, downloadBlob, formatBytes } from '#lib/data/io';
 	import { tracker } from '#lib/data/store.svelte';
 	import { confirmDialog } from '#lib/ui/confirm.svelte';
 	import { ui } from '#lib/ui/state.svelte';
@@ -13,6 +14,7 @@
 
 	let importing = $state(false);
 	let exporting = $state(false);
+	let optimizing = $state(false);
 
 	let counts = $derived(overallCounts(tracker.data));
 	let memoryStats = $derived.by(() => {
@@ -32,18 +34,48 @@
 	async function exportNow() {
 		exporting = true;
 		try {
-			const { json, memoryCount } = await buildBackup(tracker.data);
-			downloadBackup(json);
+			const { blob, mediaCount } = await buildBackupZip(tracker.data);
+			downloadBlob(blob, `pkmn-tracker-${todayISO()}.zip`);
 			tracker.markExported();
 			toast.push(
-				memoryCount > 0
-					? `Backup downloaded with ${memoryCount} image${memoryCount === 1 ? '' : 's'}.`
+				mediaCount > 0
+					? `Backup downloaded with ${mediaCount} image${mediaCount === 1 ? '' : 's'}.`
 					: 'Backup downloaded.'
 			);
 		} catch {
 			toast.push('Could not build the backup.', 'error');
 		} finally {
 			exporting = false;
+		}
+	}
+
+	function exportDataOnly() {
+		downloadBackup(tracker.exportJSON());
+		tracker.markExported();
+		toast.push('Data-only backup downloaded (images not included).');
+	}
+
+	async function optimizeStoredImages() {
+		const ok = await confirmDialog.ask({
+			title: 'Optimize stored images?',
+			message:
+				'Every stored image is re-encoded at 1280px WebP. This can take a moment, slightly reduces quality, and cannot be undone.',
+			confirmLabel: 'Optimize images'
+		});
+		if (!ok) return;
+		optimizing = true;
+		try {
+			const result = await tracker.optimizeImages();
+			const saved = Math.max(0, result.before - result.after);
+			toast.push(
+				result.changed > 0
+					? `Optimized ${result.changed} image${result.changed === 1 ? '' : 's'}, saving ${formatBytes(saved)}.`
+					: 'Images are already optimized.'
+			);
+		} catch {
+			toast.push('Could not optimize the images.', 'error');
+		} finally {
+			optimizing = false;
 		}
 	}
 
@@ -66,8 +98,8 @@
 		}
 		importing = true;
 		try {
-			const text = await readTextFile(file);
-			const result = await tracker.importBackupJSON(text);
+			const contents = await readBackupFile(file);
+			const result = await tracker.importBackupJSON(contents.dataJson, contents.media);
 			if (!result.ok) {
 				toast.push(result.error ?? 'Import failed.', 'error');
 				return;
@@ -147,17 +179,47 @@
 			<h3 class="text-sm font-bold">Backup</h3>
 			<div class="flex flex-wrap gap-2">
 				<button type="button" class={btnPrimary} onclick={exportNow} disabled={exporting}>
-					<Download class="size-4" /> {exporting ? 'Exporting…' : 'Export backup'}
+					<Download class="size-4" /> {exporting ? 'Exporting…' : 'Export backup (zip)'}
+				</button>
+				<button
+					type="button"
+					class={btnSecondary}
+					onclick={exportDataOnly}
+					disabled={exporting}
+				>
+					Export data only (JSON)
 				</button>
 				<label class="{btnSecondary} cursor-pointer">
 					<Upload class="size-4" />
 					{importing ? 'Importing…' : 'Import backup'}
-					<input type="file" accept="application/json,.json" class="hidden" onchange={importFile} />
+					<input
+						type="file"
+						accept=".zip,application/zip,.json,application/json"
+						class="hidden"
+						onchange={importFile}
+					/>
 				</label>
 			</div>
 			<p class="text-xs text-slate-500 dark:text-slate-400">
-				Importing replaces everything currently stored in this browser. Exported backups include your
-				memory images; importing restores them into this browser.
+				Full backups are <span class="font-semibold">.zip</span> archives containing the tracker JSON
+				plus your image files (much smaller than embedding them in JSON). Data-only is a small JSON
+				file without images. Importing either replaces what is stored in this browser.
+			</p>
+		</section>
+
+		<section class="space-y-2">
+			<h3 class="text-sm font-bold">Image storage</h3>
+			<button
+				type="button"
+				class={btnSecondary}
+				onclick={optimizeStoredImages}
+				disabled={optimizing}
+			>
+				<Sparkles class="size-4" /> {optimizing ? 'Optimizing…' : 'Optimize stored images'}
+			</button>
+			<p class="text-xs text-slate-500 dark:text-slate-400">
+				New uploads are resized to 1280px WebP. This re-encodes existing images and keeps whichever
+				version is smaller, which can noticeably shrink backups. Quality may drop slightly.
 			</p>
 		</section>
 

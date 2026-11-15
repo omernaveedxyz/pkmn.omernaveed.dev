@@ -27,7 +27,7 @@
 	import { formatDate, formatDateRange, formatPlaytime } from '#lib/data/dates';
 	import { tracker } from '#lib/data/store.svelte';
 	import { oakCounts, oakPercent } from '#lib/data/oak';
-	import { readTextFile } from '#lib/data/io';
+	import { readBackupFile } from '#lib/data/backup';
 	import { genAccent } from '#lib/ui/accents';
 	import { btnGhost, btnPrimary, btnSecondary, card, iconButton } from '#lib/ui/classes';
 	import { ui } from '#lib/ui/state.svelte';
@@ -58,7 +58,8 @@
 		const inputEl = event.currentTarget as HTMLInputElement;
 		const file = inputEl.files?.[0];
 		if (!file) return;
-		const result = await tracker.importBackupJSON(await readTextFile(file));
+		const contents = await readBackupFile(file);
+		const result = await tracker.importBackupJSON(contents.dataJson, contents.media);
 		inputEl.value = '';
 		if (!result.ok) {
 			toast.push(result.error ?? 'Import failed.', 'error');
@@ -142,7 +143,7 @@
 			<input
 				bind:this={importInput}
 				type="file"
-				accept="application/json,.json"
+				accept=".zip,application/zip,.json,application/json"
 				class="hidden"
 				onchange={importBackup}
 			/>
