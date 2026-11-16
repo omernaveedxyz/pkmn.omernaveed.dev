@@ -136,6 +136,65 @@ try {
 	await page.getByText('Oct 4, 2026').first().waitFor();
 	remember('changelog auto-entry created and follows the edited date');
 
+	console.log('\nchecklist drag reordering');
+	await page.goto(BASE);
+	await page.getByRole('link', { name: 'Example Generation' }).click();
+	await page.getByRole('link', { name: /Example Game A/ }).click();
+	await page.getByRole('button', { name: 'Edit' }).click();
+
+	/**
+	 * @param {string} sourceLabel
+	 * @param {string} targetLabel
+	 * @param {'before' | 'after'} part
+	 */
+	async function dragRow(sourceLabel, targetLabel, part) {
+		const source = await page
+			.getByRole('button', { name: `Drag to reorder ${sourceLabel}` })
+			.boundingBox();
+		const target = await page
+			.locator('[data-checklist-row]')
+			.filter({ hasText: targetLabel })
+			.first()
+			.boundingBox();
+		if (!source || !target) throw new Error('checklist rows are not visible for dragging');
+		const x = source.x + source.width / 2;
+		const y = target.y + (part === 'after' ? target.height - 3 : 3);
+		await page.mouse.move(source.x + source.width / 2, source.y + source.height / 2);
+		await page.mouse.down();
+		await page.mouse.move(source.x + source.width / 2, source.y + source.height / 2 + 12, {
+			steps: 3
+		});
+		await page.mouse.move(x, y, { steps: 12 });
+		await page.mouse.up();
+	}
+
+	await dragRow('Optional side quest', 'Collect every item in the region', 'before');
+	await page.waitForFunction(() => {
+		const data = JSON.parse(localStorage.getItem('pkmn-tracker-data') ?? 'null');
+		const labels = data?.generations?.[0]?.games?.[0]?.checklist?.map(
+			/** @param {{ label: string }} item */ (item) => item.label
+		);
+		return labels?.indexOf('Optional side quest') === 2;
+	});
+	remember('root checklist items can be dragged to reorder');
+
+	await dragRow('Defeat the gym leader', 'Defeat the gym trainers', 'before');
+	await page.waitForFunction(() => {
+		const data = JSON.parse(localStorage.getItem('pkmn-tracker-data') ?? 'null');
+		const labels = data?.generations?.[0]?.games?.[0]?.checklist?.[1]?.children?.map(
+			/** @param {{ label: string }} item */ (item) => item.label
+		);
+		return labels?.[0] === 'Defeat the gym leader';
+	});
+	remember('nested checklist items can be dragged to reorder');
+
+	await dragRow('Defeat the gym leader', 'Optional side quest', 'before');
+	await page.waitForFunction(() => {
+		const data = JSON.parse(localStorage.getItem('pkmn-tracker-data') ?? 'null');
+		return data?.generations?.[0]?.games?.[0]?.checklist?.[1]?.children?.[0]?.label === 'Defeat the gym leader';
+	});
+	remember('cross-level drops are ignored');
+
 	console.log('\nchangelog editing + deferred state');
 	await page.goto(BASE);
 	await page.getByRole('link', { name: 'Example Generation' }).click();

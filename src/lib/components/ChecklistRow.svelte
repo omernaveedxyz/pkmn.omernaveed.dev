@@ -6,6 +6,7 @@
 		ChevronUp,
 		Clock,
 		ExternalLink,
+		GripVertical,
 		Minus,
 		Pencil,
 		Plus,
@@ -30,6 +31,8 @@
 		onaddchild: () => void;
 		ondelete: () => void;
 		onmove: (direction: -1 | 1) => void;
+		ondragpointerdown: (event: PointerEvent) => void;
+		dragging: boolean;
 	}
 
 	let {
@@ -42,7 +45,9 @@
 		onedit,
 		onaddchild,
 		ondelete,
-		onmove
+		onmove,
+		ondragpointerdown,
+		dragging
 	}: Props = $props();
 
 	let status = $derived(displayState(item));
@@ -93,12 +98,40 @@
 	}
 </script>
 
-<div style="margin-left: {depth * 1.35}rem" id="item-{item.id}" class="scroll-mt-28 rounded-lg target:bg-amber-100/70 dark:target:bg-amber-500/10">
+<div
+	style="margin-left: {depth * 1.35}rem"
+	id="item-{item.id}"
+	data-checklist-row={item.id}
+	class="scroll-mt-28 rounded-lg transition-opacity target:bg-amber-100/70 dark:target:bg-amber-500/10 {dragging
+		? 'opacity-40'
+		: ''}"
+>
 	<div
 		class="group flex items-start gap-2.5 rounded-lg px-2 py-1.5 transition-colors hover:bg-slate-100/70 dark:hover:bg-slate-800/50 {deferred
 			? 'opacity-65'
 			: ''}"
 	>
+		{#if editable}
+			<button
+				type="button"
+				class="{iconButton} -ml-1.5 mt-0.5 shrink-0 cursor-grab touch-none active:cursor-grabbing"
+				title="Drag or press ↑/↓ to reorder at this level"
+				aria-label={`Drag to reorder ${item.label}`}
+				onpointerdown={ondragpointerdown}
+				onkeydown={(event) => {
+					if (event.key === 'ArrowUp') {
+						event.preventDefault();
+						onmove(-1);
+					} else if (event.key === 'ArrowDown') {
+						event.preventDefault();
+						onmove(1);
+					}
+				}}
+			>
+				<GripVertical class="size-3.5" />
+			</button>
+		{/if}
+
 		<button
 			type="button"
 			onclick={toggle}

@@ -33,7 +33,7 @@ import {
 import { uid } from './ids';
 import { clearImages, deleteImages } from './media';
 import { isSectionComplete, oakEntryKey } from './oak';
-import { findItem, leavesOf, moveEntry, moveSibling, removeItem, walkItems } from './tree';
+import { findItem, leavesOf, moveEntry, moveSibling, removeItem, reorderItem, walkItems } from './tree';
 import { normalizeAppData } from './validate';
 
 const STORAGE_KEY = 'pkmn-tracker-data';
@@ -304,6 +304,19 @@ class TrackerStore {
 		if (!game) return;
 		game.checklist = moveSibling(game.checklist, itemId, direction);
 		this.save();
+	}
+
+	/** Drag-and-drop reorder within a sibling list. */
+	moveItemTo(
+		genId: string,
+		gameId: string,
+		itemId: string,
+		targetId: string,
+		position: 'before' | 'after'
+	): void {
+		const game = this.getGame(genId, gameId);
+		if (!game) return;
+		if (reorderItem(game.checklist, itemId, targetId, position)) this.save();
 	}
 
 	setItemState(genId: string, gameId: string, itemId: string, state: ItemState): void {

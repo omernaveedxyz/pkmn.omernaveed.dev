@@ -56,6 +56,15 @@ pnpm dev             # http://localhost:5173
 - Ongoing generations (no end date) show "Since …" and the days elapsed so far.
 - Importing the Gen 1 notes seeds the span from the first and last changelog entries.
 
+### Checklist
+
+- Each game has a nested checklist. Ticking an item logs it to the changelog automatically, and
+  completed leaves accept a completion date and playtime milestone.
+- Edit mode adds nested items, edits/deletes them, marks items deferred, and moves them with the
+  arrow buttons.
+- Drag the grip beside an item to reorder it quickly within its own level. Dragging a parent moves
+  its whole subtree; drops onto a different nesting level are ignored so the hierarchy stays intact.
+
 ### Professor Oak Challenge
 
 - Each generation can enable its own Oak tracker from the generation page card ("Set up") or the

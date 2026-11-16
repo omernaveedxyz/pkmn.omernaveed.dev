@@ -74,3 +74,37 @@ export function moveEntry<T>(list: T[], index: number, direction: -1 | 1): T[] {
 	[next[index], next[target]] = [next[target], next[index]];
 	return next;
 }
+
+/**
+ * Moves an item before or after one of its siblings (same parent). Returns true
+ * when the order changed; invalid cross-level drops leave the tree untouched.
+ */
+export function reorderItem(
+	items: ChecklistItem[],
+	id: string,
+	targetId: string,
+	position: 'before' | 'after'
+): boolean {
+	if (id === targetId) return false;
+	const sourcePath = findItemPath(items, id);
+	const targetPath = findItemPath(items, targetId);
+	if (!sourcePath || !targetPath) return false;
+	if (sourcePath.length !== targetPath.length) return false;
+
+	const sourceParent = sourcePath[sourcePath.length - 2];
+	const targetParent = targetPath[targetPath.length - 2];
+	if ((sourceParent?.id ?? null) !== (targetParent?.id ?? null)) return false;
+
+	const siblings = sourceParent ? sourceParent.children : items;
+	const from = siblings.findIndex((item) => item.id === id);
+	if (from === -1) return false;
+	const [moved] = siblings.splice(from, 1);
+	let insert = siblings.findIndex((item) => item.id === targetId);
+	if (insert === -1) {
+		siblings.splice(from, 0, moved);
+		return false;
+	}
+	if (position === 'after') insert += 1;
+	siblings.splice(insert, 0, moved);
+	return insert !== from;
+}
