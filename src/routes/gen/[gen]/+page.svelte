@@ -6,7 +6,6 @@
 	import GameForm from '#lib/components/GameForm.svelte';
 	import GameIcon from '#lib/components/GameIcon.svelte';
 	import OakChallengeCard from '#lib/components/OakChallengeCard.svelte';
-	import UnownDexCard from '#lib/components/UnownDexCard.svelte';
 	import PokeballProgress from '#lib/components/PokeballProgress.svelte';
 	import ProgressBar from '#lib/components/ProgressBar.svelte';
 	import ReferenceForm from '#lib/components/ReferenceForm.svelte';
@@ -194,8 +193,6 @@
 				</div>
 			{/if}
 		</div>
-
-		<UnownDexCard {generation} />
 
 		<section>
 			<div class="mb-3 flex items-center justify-between">

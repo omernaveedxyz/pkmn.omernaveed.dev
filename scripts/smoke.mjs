@@ -479,10 +479,17 @@ try {
 	remember('progress bar turns yellow above 50%');
 
 	console.log('\nunown dex tracker');
-	await page.getByRole('link', { name: 'Generation 1' }).first().click();
-	await page.locator('a[href$="/unown"]').click();
+	const oakTabs = page.getByRole('navigation', { name: 'Professor Oak Challenge views' });
+	await oakTabs.getByRole('link', { name: /Unown Dex/ }).click();
 	await page.getByRole('button', { name: 'Enable Unown Dex' }).click();
 	await page.getByRole('heading', { name: 'Unown forms' }).waitFor();
+
+	await oakTabs.getByRole('link', { name: /Oak Challenge/ }).click();
+	await page.getByText('Professor Oak Challenge', { exact: true }).first().waitFor();
+	await oakTabs.getByRole('link', { name: /Unown Dex/ }).click();
+	await page.getByRole('heading', { name: 'Unown forms' }).waitFor();
+	remember('oak and unown views toggle from the top tabs');
+
 	const initialUnown = await page.evaluate(() => {
 		const data = JSON.parse(localStorage.getItem('pkmn-tracker-data') ?? 'null');
 		const unown = data?.generations?.[0]?.unown;

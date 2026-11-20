@@ -5,6 +5,7 @@
 	import OakSectionForm from '#lib/components/OakSectionForm.svelte';
 	import PokeballProgress from '#lib/components/PokeballProgress.svelte';
 	import ProgressBar from '#lib/components/ProgressBar.svelte';
+	import UnownDexPanel from '#lib/components/UnownDexPanel.svelte';
 	import {
 		oakCounts,
 		oakGameSplit,
@@ -30,6 +31,7 @@
 	let percent = $derived(counts ? oakPercent(counts) : 0);
 	let split = $derived(oak ? oakGameSplit(oak) : []);
 	let unownCounts = $derived(generation?.unown ? unownDexCounts(generation.unown) : null);
+	let tab = $derived(page.url.searchParams.get('tab') === 'unown' ? 'unown' : 'oak');
 
 	let addingSection = $state(false);
 
@@ -69,7 +71,7 @@
 </script>
 
 <svelte:head>
-	<title>Professor Oak Challenge — {generation?.name ?? 'Generation'} — 100% Pokémon</title>
+	<title>{tab === 'unown' ? 'Unown Dex' : 'Professor Oak Challenge'} — {generation?.name ?? 'Generation'} — 100% Pokémon</title>
 </svelte:head>
 
 {#if !tracker.loaded}
@@ -93,10 +95,50 @@
 				>{generation.name}</a
 			>
 			<span>/</span>
-			<span class="text-slate-800 dark:text-slate-200">Professor Oak Challenge</span>
+			<span class="text-slate-800 dark:text-slate-200"
+				>{tab === 'unown' ? 'Unown Dex' : 'Professor Oak Challenge'}</span
+			>
 		</div>
 
-		{#if !oak}
+		<nav
+			class="inline-flex flex-wrap rounded-xl border border-slate-200 bg-slate-100 p-1 dark:border-slate-800 dark:bg-slate-800/60"
+			aria-label="Professor Oak Challenge views"
+		>
+			<a
+				href="/gen/{generation.id}/oak"
+				aria-current={tab === 'oak' ? 'page' : undefined}
+				class="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold no-underline transition-colors {tab ===
+				'oak'
+					? 'bg-white text-slate-900 shadow-sm dark:bg-slate-900 dark:text-white'
+					: 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'}"
+			>
+				<FlaskConical class="size-4" /> Oak Challenge
+				{#if counts}
+					<span class="rounded-full bg-slate-200/70 px-1.5 text-[10px] tabular-nums dark:bg-slate-700">
+						{counts.caught}/{counts.total}
+					</span>
+				{/if}
+			</a>
+			<a
+				href="/gen/{generation.id}/oak?tab=unown"
+				aria-current={tab === 'unown' ? 'page' : undefined}
+				class="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold no-underline transition-colors {tab ===
+				'unown'
+					? 'bg-white text-slate-900 shadow-sm dark:bg-slate-900 dark:text-white'
+					: 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'}"
+			>
+				<Eye class="size-4" /> Unown Dex
+				{#if unownCounts}
+					<span class="rounded-full bg-slate-200/70 px-1.5 text-[10px] tabular-nums dark:bg-slate-700">
+						{unownCounts.caught}/{unownCounts.total}
+					</span>
+				{/if}
+			</a>
+		</nav>
+
+		{#if tab === 'unown'}
+			<UnownDexPanel genId={generation.id} dex={generation.unown} {accent} />
+		{:else if !oak}
 			<div class="mx-auto max-w-2xl py-6 text-center">
 				<FlaskConical class="mx-auto size-9 text-slate-400 dark:text-slate-500" />
 				<h1 class="mt-3 text-2xl font-extrabold tracking-tight sm:text-3xl">
@@ -150,15 +192,6 @@
 									{gameLabel(bucket.gameId)} {bucket.counts.caught}/{bucket.counts.total}
 								</span>
 							{/each}
-							<a
-								href="/gen/{generation.id}/unown"
-								class="inline-flex items-center gap-1 rounded-full border border-dashed border-slate-300 px-2 py-0.5 text-[11px] font-medium text-slate-600 no-underline transition-colors hover:border-slate-400 hover:text-slate-900 dark:border-slate-700 dark:text-slate-300 dark:hover:border-slate-500 dark:hover:text-white"
-							>
-								<Eye class="size-3" /> Unown Dex
-								{#if unownCounts}
-									· {unownCounts.caught}/{unownCounts.total}
-								{/if}
-							</a>
 						</div>
 					</div>
 					<PokeballProgress percent={percent} size={88} {accent} />

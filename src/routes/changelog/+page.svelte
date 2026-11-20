@@ -45,7 +45,7 @@
 			const generation = tracker.getGeneration(entry.generationId);
 			if (generation) {
 				if (entry.unownSectionId) {
-					return `/gen/${generation.id}/unown#unown-${entry.unownSectionId}`;
+					return `/gen/${generation.id}/oak?tab=unown#unown-${entry.unownSectionId}`;
 				}
 				return `/gen/${generation.id}/oak#oak-${entry.oakSectionId}`;
 			}
