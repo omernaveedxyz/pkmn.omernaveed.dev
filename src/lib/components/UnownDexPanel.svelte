@@ -17,11 +17,9 @@
 		genId: string;
 		dex?: UnownDex;
 		accent: string;
-		/** Stage names to mirror when the tracker is enabled. */
-		stageNames: string[];
 	}
 
-	let { genId, dex, accent, stageNames }: Props = $props();
+	let { genId, dex, accent }: Props = $props();
 
 	let addingSection = $state(false);
 
@@ -29,8 +27,8 @@
 	let percent = $derived(counts ? unownPercent(counts) : 0);
 
 	function enable() {
-		tracker.enableUnownDex(genId, stageNames);
-		toast.push('Unown Dex enabled.');
+		tracker.enableUnownDex(genId);
+		toast.push('Unown Dex enabled with an independent first stage.');
 	}
 
 	async function disable() {
@@ -66,9 +64,9 @@
 					>
 				</div>
 				<p class="mt-1 max-w-2xl text-sm leading-relaxed text-slate-600 dark:text-slate-400">
-					Track any of the 28 Unown forms (A–Z, ! and ?) alongside this challenge. Each stage mirrors
-					your Oak sections when enabled, and you choose exactly which forms belong to each stage — only
-					those forms count toward its progress.
+					Track any of the 28 Unown forms (A–Z, ! and ?) for this generation. Unown stages are
+					separate from your Oak sections — create as many as you like, give each a custom title, and
+					assign only the forms you want to each one.
 				</p>
 				<button type="button" class="{btnSecondary} mt-3" onclick={enable}>
 					<Eye class="size-4" /> Enable Unown Dex
@@ -108,6 +106,11 @@
 				No forms selected yet. Add Unown to a stage below to start this tracker.
 			</p>
 		{/if}
+
+		<p class="mt-3 text-[11px] text-slate-500 dark:text-slate-400">
+			Stages are independent of your Oak sections. In edit mode you can add, rename, reorder or
+			delete as many stages as you need.
+		</p>
 
 		{#if ui.editMode}
 			<div class="mt-4 flex flex-wrap items-center justify-end gap-2">

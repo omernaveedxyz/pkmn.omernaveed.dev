@@ -5,7 +5,6 @@
 	import OakSectionForm from '#lib/components/OakSectionForm.svelte';
 	import PokeballProgress from '#lib/components/PokeballProgress.svelte';
 	import ProgressBar from '#lib/components/ProgressBar.svelte';
-	import UnownDexPanel from '#lib/components/UnownDexPanel.svelte';
 	import {
 		oakCounts,
 		oakGameSplit,
@@ -30,7 +29,7 @@
 	let counts = $derived(oak ? oakCounts(oak) : null);
 	let percent = $derived(counts ? oakPercent(counts) : 0);
 	let split = $derived(oak ? oakGameSplit(oak) : []);
-	let unownCounts = $derived(oak?.unown ? unownDexCounts(oak.unown) : null);
+	let unownCounts = $derived(generation?.unown ? unownDexCounts(generation.unown) : null);
 
 	let addingSection = $state(false);
 
@@ -152,7 +151,7 @@
 								</span>
 							{/each}
 							<a
-								href="#unown-dex"
+								href="/gen/{generation.id}/unown"
 								class="inline-flex items-center gap-1 rounded-full border border-dashed border-slate-300 px-2 py-0.5 text-[11px] font-medium text-slate-600 no-underline transition-colors hover:border-slate-400 hover:text-slate-900 dark:border-slate-700 dark:text-slate-300 dark:hover:border-slate-500 dark:hover:text-white"
 							>
 								<Eye class="size-3" /> Unown Dex
@@ -210,13 +209,6 @@
 					</div>
 				{/if}
 			</div>
-
-			<UnownDexPanel
-				genId={generation.id}
-				dex={oak.unown}
-				{accent}
-				stageNames={oak.sections.map((section) => section.name)}
-			/>
 		{/if}
 	</div>
 {/if}

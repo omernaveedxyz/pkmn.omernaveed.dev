@@ -81,8 +81,6 @@ export interface UnownDex {
 
 export interface OakChallenge {
 	sections: OakSection[];
-	/** Optional Unown form tracker, split into the same kind of stages. */
-	unown?: UnownDex;
 }
 
 export interface Game {
@@ -120,6 +118,8 @@ export interface Generation {
 	games: Game[];
 	/** Professor Oak Challenge tracker; absent when not enabled. */
 	oak?: OakChallenge;
+	/** Optional Unown form tracker with independently managed stages. */
+	unown?: UnownDex;
 }
 
 export interface ChangelogEntry {

@@ -518,13 +518,8 @@ class TrackerStore {
 		const generation = this.getGeneration(genId);
 		if (!generation?.oak) return;
 		const sectionIds = new Set(generation.oak.sections.map((section) => section.id));
-		const unownSectionIds = new Set(
-			generation.oak.unown?.sections.map((section) => section.id) ?? []
-		);
 		this.data.changelog = this.data.changelog.filter(
-			(entry) =>
-				!(entry.oakSectionId && sectionIds.has(entry.oakSectionId)) &&
-				!(entry.unownSectionId && unownSectionIds.has(entry.unownSectionId))
+			(entry) => !(entry.oakSectionId && sectionIds.has(entry.oakSectionId))
 		);
 		delete generation.oak;
 		this.save();
@@ -573,34 +568,31 @@ class TrackerStore {
 
 	// ------------------------------------------------------- unown dex tracker
 
-	enableUnownDex(genId: string, sectionNames: string[]): void {
+	enableUnownDex(genId: string): void {
 		const generation = this.getGeneration(genId);
-		if (!generation?.oak || generation.oak.unown) return;
-		const names = sectionNames.length > 0 ? sectionNames : ['Pre-Badge 1'];
-		generation.oak.unown = {
-			sections: names.map((name) => ({
-				id: uid(),
-				name: name.trim() || 'Stage',
-				entries: []
-			}))
+		if (!generation || generation.unown) return;
+		// Unown stages are independent of the Oak sections; start with one
+		// editable stage and let the user build their own list.
+		generation.unown = {
+			sections: [{ id: uid(), name: 'Stage 1', entries: [] }]
 		};
 		this.save();
 	}
 
 	disableUnownDex(genId: string): void {
 		const generation = this.getGeneration(genId);
-		const dex = generation?.oak?.unown;
-		if (!generation?.oak || !dex) return;
+		const dex = generation?.unown;
+		if (!generation || !dex) return;
 		const sectionIds = new Set(dex.sections.map((section) => section.id));
 		this.data.changelog = this.data.changelog.filter(
 			(entry) => !(entry.unownSectionId && sectionIds.has(entry.unownSectionId))
 		);
-		delete generation.oak.unown;
+		delete generation.unown;
 		this.save();
 	}
 
 	addUnownSection(genId: string, name: string): UnownSection | null {
-		const dex = this.getGeneration(genId)?.oak?.unown;
+		const dex = this.getGeneration(genId)?.unown;
 		if (!dex) return null;
 		const section: UnownSection = {
 			id: uid(),
@@ -620,7 +612,7 @@ class TrackerStore {
 	}
 
 	moveUnownSection(genId: string, sectionId: string, direction: -1 | 1): void {
-		const dex = this.getGeneration(genId)?.oak?.unown;
+		const dex = this.getGeneration(genId)?.unown;
 		if (!dex) return;
 		const index = dex.sections.findIndex((section) => section.id === sectionId);
 		if (index === -1) return;
@@ -629,7 +621,7 @@ class TrackerStore {
 	}
 
 	deleteUnownSection(genId: string, sectionId: string): void {
-		const dex = this.getGeneration(genId)?.oak?.unown;
+		const dex = this.getGeneration(genId)?.unown;
 		if (!dex) return;
 		dex.sections = dex.sections.filter((section) => section.id !== sectionId);
 		this.data.changelog = this.data.changelog.filter(
@@ -644,7 +636,7 @@ class TrackerStore {
 		formIds: string[]
 	): { added: number; skipped: number } {
 		const generation = this.getGeneration(genId);
-		const dex = generation?.oak?.unown;
+		const dex = generation?.unown;
 		const section = this.getUnownSection(genId, sectionId);
 		if (!generation || !dex || !section) return { added: 0, skipped: formIds.length };
 
@@ -820,7 +812,7 @@ class TrackerStore {
 	}
 
 	private getUnownSection(genId: string, sectionId: string): UnownSection | undefined {
-		return this.getGeneration(genId)?.oak?.unown?.sections.find(
+		return this.getGeneration(genId)?.unown?.sections.find(
 			(section) => section.id === sectionId
 		);
 	}

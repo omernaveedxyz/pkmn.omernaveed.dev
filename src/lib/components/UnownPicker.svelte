@@ -18,7 +18,7 @@
 	let selected = $state<string[]>([]);
 
 	let tracked = $derived.by(() => {
-		const dex = tracker.getGeneration(genId)?.oak?.unown;
+		const dex = tracker.getGeneration(genId)?.unown;
 		return dex ? unownTrackedForms(dex) : new Set<string>();
 	});
 	let available = $derived(UNOWN_FORMS.filter((form) => !tracked.has(form.id)));

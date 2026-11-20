@@ -44,10 +44,10 @@
 		if ((entry.oakSectionId || entry.unownSectionId) && entry.generationId) {
 			const generation = tracker.getGeneration(entry.generationId);
 			if (generation) {
-				const anchor = entry.unownSectionId
-					? `unown-${entry.unownSectionId}`
-					: `oak-${entry.oakSectionId}`;
-				return `/gen/${generation.id}/oak#${anchor}`;
+				if (entry.unownSectionId) {
+					return `/gen/${generation.id}/unown#unown-${entry.unownSectionId}`;
+				}
+				return `/gen/${generation.id}/oak#oak-${entry.oakSectionId}`;
 			}
 		}
 		if (!entry.gameId) return null;

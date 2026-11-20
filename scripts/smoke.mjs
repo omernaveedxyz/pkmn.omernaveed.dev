@@ -249,7 +249,7 @@ try {
 	remember('generation calendar span seeded from the notes');
 
 	console.log('\nprofessor oak tracker');
-	await page.getByRole('link', { name: 'Set up' }).click();
+	await page.locator('a[href$="/oak"]').click();
 	await page.getByRole('button', { name: /Start with section template/ }).click();
 	await page.getByText('Pre-Badge 1', { exact: true }).waitFor();
 	await page.getByText('Post-Game', { exact: true }).waitFor();
@@ -479,11 +479,13 @@ try {
 	remember('progress bar turns yellow above 50%');
 
 	console.log('\nunown dex tracker');
+	await page.getByRole('link', { name: 'Generation 1' }).first().click();
+	await page.locator('a[href$="/unown"]').click();
 	await page.getByRole('button', { name: 'Enable Unown Dex' }).click();
 	await page.getByRole('heading', { name: 'Unown forms' }).waitFor();
-	const unownStages = await page.evaluate(() => {
+	const initialUnown = await page.evaluate(() => {
 		const data = JSON.parse(localStorage.getItem('pkmn-tracker-data') ?? 'null');
-		const unown = data?.generations?.[0]?.oak?.unown;
+		const unown = data?.generations?.[0]?.unown;
 		return {
 			sections: unown?.sections?.length ?? 0,
 			names: unown?.sections?.map(
@@ -492,14 +494,59 @@ try {
 			)
 		};
 	});
-	if (unownStages.sections !== 10 || unownStages.names?.[0] !== 'Pre-Badge 1') {
-		throw new Error('Unown Dex did not mirror the Oak stages');
+	if (initialUnown.sections !== 1 || initialUnown.names?.[0] !== 'Stage 1') {
+		throw new Error('Unown Dex should start with one independent stage');
 	}
-	remember('unown dex enables with the oak stage names');
+	remember('unown dex starts with an independent first stage');
 
+	await page.getByRole('button', { name: 'Edit', exact: true }).click();
 	const unownStage1 = page.locator('section[id^="unown-"]').first();
+	await unownStage1.getByRole('button', { name: 'Rename stage' }).click();
+	const renameDialog = page.getByRole('dialog', { name: 'Rename section' });
+	await renameDialog.getByLabel('Section name').fill('Early Unown');
+	await renameDialog.getByRole('button', { name: 'Save' }).click();
+	await page.getByRole('heading', { name: 'Early Unown' }).waitFor();
+
+	await page.getByRole('button', { name: 'Add stage' }).click();
+	const addStageDialog = page.getByRole('dialog', { name: 'Add section' });
+	await addStageDialog.getByLabel('Section name').fill('Late Unown');
+	await addStageDialog.getByRole('button', { name: 'Add section' }).click();
+	await page.getByRole('heading', { name: 'Late Unown' }).waitFor();
+
+	await page.getByRole('button', { name: 'Add stage' }).click();
+	const tempDialog = page.getByRole('dialog', { name: 'Add section' });
+	await tempDialog.getByLabel('Section name').fill('Temp stage');
+	await tempDialog.getByRole('button', { name: 'Add section' }).click();
+	const tempStage = page.locator('section[id^="unown-"]').nth(2);
+	await tempStage.getByRole('button', { name: 'Delete stage' }).click();
+	await page
+		.getByRole('dialog', { name: 'Delete "Temp stage"?' })
+		.getByRole('button', { name: 'Delete', exact: true })
+		.click();
+	await tempStage.waitFor({ state: 'detached' });
+
+	const customStages = await page.evaluate(() => {
+		const data = JSON.parse(localStorage.getItem('pkmn-tracker-data') ?? 'null');
+		const unown = data?.generations?.[0]?.unown;
+		return {
+			sections: unown?.sections?.length ?? 0,
+			names: unown?.sections?.map(
+				/** @param {{ name: string }} section */
+				(section) => section.name
+			)
+		};
+	});
+	if (
+		customStages.sections !== 2 ||
+		customStages.names?.[0] !== 'Early Unown' ||
+		customStages.names?.[1] !== 'Late Unown'
+	) {
+		throw new Error('Unown stages are not independently editable');
+	}
+	remember('unown stages can be renamed, added and deleted');
+
 	await unownStage1.getByRole('button', { name: 'Add Unown' }).click();
-	const unownPicker1 = page.getByRole('dialog', { name: 'Add Unown to Pre-Badge 1' });
+	const unownPicker1 = page.getByRole('dialog', { name: 'Add Unown to Early Unown' });
 	await unownPicker1.getByRole('button', { name: 'Unown A', exact: true }).click();
 	await unownPicker1.getByRole('button', { name: 'Unown B', exact: true }).click();
 	await unownPicker1.getByRole('button', { name: 'Unown !', exact: true }).click();
@@ -524,7 +571,7 @@ try {
 
 	const unownStage2 = page.locator('section[id^="unown-"]').nth(1);
 	await unownStage2.getByRole('button', { name: 'Add Unown' }).click();
-	const unownPicker2 = page.getByRole('dialog', { name: 'Add Unown to Pre-Badge 2' });
+	const unownPicker2 = page.getByRole('dialog', { name: 'Add Unown to Late Unown' });
 	const assignedA = unownPicker2.getByRole('button', { name: 'Unown A', exact: true });
 	await assignedA.waitFor();
 	if (!(await assignedA.isDisabled())) {
@@ -541,7 +588,7 @@ try {
 		return Boolean(
 			data?.changelog?.some(
 				/** @param {{ text: string }} entry */
-				(entry) => entry.text === 'Completed Pre-Badge 2 of the Unown Dex in Generation 1'
+				(entry) => entry.text === 'Completed Late Unown of the Unown Dex in Generation 1'
 			)
 		);
 	});
@@ -552,10 +599,12 @@ try {
 		const data = JSON.parse(localStorage.getItem('pkmn-tracker-data') ?? 'null');
 		return !data?.changelog?.some(
 			/** @param {{ text: string }} entry */
-			(entry) => entry.text === 'Completed Pre-Badge 2 of the Unown Dex in Generation 1'
+			(entry) => entry.text === 'Completed Late Unown of the Unown Dex in Generation 1'
 		);
 	});
 	remember('un-completing an unown stage removes the entry');
+
+	await page.getByRole('button', { name: 'Editing' }).click();
 
 	await page.getByRole('link', { name: 'Generation 1' }).first().click();
 	await page.getByRole('link', { name: /Pokémon Yellow Version/ }).waitFor();
@@ -724,7 +773,7 @@ try {
 
 	const restoredOak = await page.evaluate(() => {
 		const data = JSON.parse(localStorage.getItem('pkmn-tracker-data') ?? 'null');
-		const unown = data?.generations?.[0]?.oak?.unown;
+		const unown = data?.generations?.[0]?.unown;
 		return {
 			sections: data?.generations?.[0]?.oak?.sections?.length ?? 0,
 			entries: data?.generations?.[0]?.oak?.sections?.[0]?.entries?.length ?? 0,
@@ -741,7 +790,7 @@ try {
 	if (
 		restoredOak.sections !== 10 ||
 		restoredOak.entries !== 3 ||
-		restoredOak.unownSections !== 10 ||
+		restoredOak.unownSections !== 2 ||
 		restoredOak.unownEntries !== 4 ||
 		restoredOak.unownCaught !== true
 	) {

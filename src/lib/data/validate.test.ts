@@ -117,35 +117,32 @@ describe('normalizeAppData', () => {
 		expect(entries[2].gameIds).toEqual(['blue']);
 		expect(data.changelog[0].oakSectionId).toBe('s1');
 		expect(data.changelog[0].generationId).toBe('g1');
-		expect(oak?.unown).toBeUndefined();
+		expect(data.generations[0].unown).toBeUndefined();
 	});
 
 	it('normalizes the unown dex and drops unknown or duplicate forms', () => {
 		const data = normalizeAppData({
 			generations: [
 				{
-					oak: {
-						sections: [],
-						unown: {
-							sections: [
-								{
-									id: 'u1',
-									name: 'Pre-Badge 1',
-									entries: [
-										{ id: 'e1', form: 'a', caught: true },
-										{ id: 'e2', form: 'b' },
-										{ id: 'e3', form: 'a', caught: true },
-										{ id: 'e4', form: 'nope', caught: true },
-										{ junk: true }
-									]
-								},
-								{
-									id: 'u2',
-									name: 'Pre-Badge 2',
-									entries: [{ id: 'e5', form: 'question', caught: true }]
-								}
-							]
-						}
+					unown: {
+						sections: [
+							{
+								id: 'u1',
+								name: 'Pre-Badge 1',
+								entries: [
+									{ id: 'e1', form: 'a', caught: true },
+									{ id: 'e2', form: 'b' },
+									{ id: 'e3', form: 'a', caught: true },
+									{ id: 'e4', form: 'nope', caught: true },
+									{ junk: true }
+								]
+							},
+							{
+								id: 'u2',
+								name: 'Pre-Badge 2',
+								entries: [{ id: 'e5', form: 'question', caught: true }]
+							}
+						]
 					}
 				}
 			],
@@ -157,7 +154,7 @@ describe('normalizeAppData', () => {
 				}
 			]
 		});
-		const unown = data.generations[0].oak?.unown;
+		const unown = data.generations[0].unown;
 		expect(unown?.sections).toHaveLength(2);
 		expect(unown?.sections[0].entries.map((entry) => entry.form)).toEqual(['a', 'b']);
 		expect(unown?.sections[0].entries[0].caught).toBe(true);
@@ -165,6 +162,29 @@ describe('normalizeAppData', () => {
 		expect(unown?.sections[1].entries[0]).toMatchObject({ form: 'question', caught: true });
 		expect(data.changelog[0].unownSectionId).toBe('u2');
 		expect(data.changelog[0].generationId).toBe('g1');
+	});
+
+	it('migrates unown data nested inside an older oak tracker', () => {
+		const data = normalizeAppData({
+			generations: [
+				{
+					oak: {
+						sections: [{ id: 's1', name: 'Pre-Badge 1', entries: [] }],
+						unown: {
+							sections: [
+								{ id: 'u1', name: 'Old stage', entries: [{ id: 'e1', form: 'z', caught: true }] }
+							]
+						}
+					}
+				}
+			],
+			changelog: []
+		});
+		expect(data.generations[0].oak?.sections).toHaveLength(1);
+		expect(data.generations[0].unown?.sections[0]).toMatchObject({
+			name: 'Old stage',
+			entries: [{ form: 'z', caught: true }]
+		});
 	});
 
 	it('leaves oak absent when the tracker was never enabled', () => {

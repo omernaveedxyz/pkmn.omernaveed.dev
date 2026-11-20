@@ -47,6 +47,8 @@ export function normalizeAppData(raw: unknown): AppData {
 
 function normalizeGeneration(raw: unknown): Generation {
 	const obj = isRecord(raw) ? raw : {};
+	const oak = normalizeOak(obj.oak);
+	const legacyUnown = isRecord(obj.oak) ? obj.oak.unown : undefined;
 	return {
 		id: str(obj.id) ?? uid(),
 		number: num(obj.number) ?? 1,
@@ -57,7 +59,8 @@ function normalizeGeneration(raw: unknown): Generation {
 		notes: strArray(obj.notes),
 		references: Array.isArray(obj.references) ? obj.references.map(normalizeReference) : [],
 		games: Array.isArray(obj.games) ? obj.games.map((game) => normalizeGame(game)) : [],
-		oak: normalizeOak(obj.oak)
+		oak,
+		unown: normalizeUnownDex(obj.unown) ?? normalizeUnownDex(legacyUnown)
 	};
 }
 
@@ -132,8 +135,7 @@ function normalizeIcon(raw: unknown): GameIcon | undefined {
 function normalizeOak(raw: unknown): OakChallenge | undefined {
 	if (!isRecord(raw)) return undefined;
 	return {
-		sections: Array.isArray(raw.sections) ? raw.sections.map(normalizeOakSection) : [],
-		unown: normalizeUnownDex(raw.unown)
+		sections: Array.isArray(raw.sections) ? raw.sections.map(normalizeOakSection) : []
 	};
 }
 
