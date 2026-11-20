@@ -81,7 +81,7 @@
 		'rounded-full border border-rose-300 bg-white px-2 py-0.5 text-[11px] font-semibold text-rose-600 transition-colors hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-rose-800 dark:bg-slate-900 dark:text-rose-400 dark:hover:bg-rose-950/40';
 </script>
 
-<section id="unown-{section.id}" class="{card} scroll-mt-28 target:ring-2 target:ring-sky-400/70">
+<section id="unown-{section.id}" class="{card} scroll-mt-28 target:ring-2 target:ring-amber-400/70">
 	<div class="flex items-center gap-2 px-4 py-3">
 		<button
 			type="button"
@@ -201,7 +201,7 @@
 						</div>
 					</div>
 				{/if}
-				<div class="grid grid-cols-4 gap-2 sm:grid-cols-6 md:grid-cols-8 xl:grid-cols-10">
+				<div class="grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-6 xl:grid-cols-8">
 					{#each displayEntries as entry (entry.id)}
 						<UnownTile
 							{genId}

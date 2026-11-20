@@ -58,7 +58,7 @@
 		aria-pressed={selecting ? selected : entry.caught}
 		data-status={entry.caught ? 'caught' : 'todo'}
 		data-selected={selected}
-		class="relative flex w-full flex-col items-center gap-0.5 rounded-xl border p-1.5 pt-2 transition-colors {selected
+		class="relative flex w-full flex-col items-center gap-1 rounded-xl border p-2 pt-3 transition-colors {selected
 			? 'border-sky-400 ring-2 ring-sky-400/60'
 			: entry.caught
 				? 'border-emerald-300 bg-emerald-50/70 dark:border-emerald-500/40 dark:bg-emerald-500/10'
@@ -69,17 +69,17 @@
 				src={form.sprite}
 				alt=""
 				draggable="false"
-				class="pointer-events-none size-14 object-contain [image-rendering:pixelated]"
+				class="pointer-events-none size-16 object-contain [image-rendering:pixelated]"
 				loading="lazy"
 				onerror={() => (failed = true)}
 			/>
 		{:else}
-			<span class="flex size-14 items-center justify-center text-2xl font-extrabold">
+			<span class="flex size-16 items-center justify-center text-3xl font-extrabold">
 				{form?.letter ?? '?'}
 			</span>
 		{/if}
 		<span
-			class="text-[11px] leading-none font-semibold {entry.caught
+			class="w-full truncate text-center text-[11px] leading-snug font-medium {entry.caught
 				? 'text-slate-500 dark:text-slate-400'
 				: 'text-slate-800 dark:text-slate-100'}"
 		>
@@ -88,9 +88,9 @@
 
 		{#if entry.caught}
 			<span
-				class="absolute top-1 right-1 flex size-4 items-center justify-center rounded-full bg-emerald-500 text-white shadow-sm"
+				class="absolute right-1.5 bottom-1.5 flex size-5 items-center justify-center rounded-full bg-emerald-500 text-white shadow-sm"
 			>
-				<Check class="size-2.5" strokeWidth={3.5} />
+				<Check class="size-3.5" strokeWidth={3.5} />
 			</span>
 		{/if}
 	</button>

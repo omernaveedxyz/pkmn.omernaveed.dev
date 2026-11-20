@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { FlaskConical, Eye, Plus } from '@lucide/svelte';
+	import { FlaskConical, Eye, EyeOff, Plus } from '@lucide/svelte';
 	import { page } from '$app/state';
 	import OakSectionCard from '#lib/components/OakSectionCard.svelte';
 	import OakSectionForm from '#lib/components/OakSectionForm.svelte';
@@ -31,6 +31,7 @@
 	let percent = $derived(counts ? oakPercent(counts) : 0);
 	let split = $derived(oak ? oakGameSplit(oak) : []);
 	let unownCounts = $derived(generation?.unown ? unownDexCounts(generation.unown) : null);
+	let unownEnabled = $derived(Boolean(generation?.unown));
 	let tab = $derived(page.url.searchParams.get('tab') === 'unown' ? 'unown' : 'oak');
 
 	let addingSection = $state(false);
@@ -122,16 +123,29 @@
 			<a
 				href="/gen/{generation.id}/oak?tab=unown"
 				aria-current={tab === 'unown' ? 'page' : undefined}
+				title={unownEnabled ? undefined : 'Unown Dex is disabled — open this tab to enable it'}
 				class="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold no-underline transition-colors {tab ===
 				'unown'
 					? 'bg-white text-slate-900 shadow-sm dark:bg-slate-900 dark:text-white'
-					: 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'}"
+					: unownEnabled
+						? 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
+						: 'text-slate-400 opacity-70 hover:opacity-100 dark:text-slate-500'}"
 			>
-				<Eye class="size-4" /> Unown Dex
+				{#if unownEnabled}
+					<Eye class="size-4" />
+				{:else}
+					<EyeOff class="size-4" />
+				{/if}
+				Unown Dex
 				{#if unownCounts}
 					<span class="rounded-full bg-slate-200/70 px-1.5 text-[10px] tabular-nums dark:bg-slate-700">
 						{unownCounts.caught}/{unownCounts.total}
 					</span>
+				{:else}
+					<span
+						class="rounded-full border border-dashed border-slate-300 px-1.5 text-[10px] font-bold tracking-wide text-slate-400 uppercase dark:border-slate-600 dark:text-slate-500"
+						>Off</span
+					>
 				{/if}
 			</a>
 		</nav>
