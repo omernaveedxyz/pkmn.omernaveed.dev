@@ -1,0 +1,259 @@
+<script lang="ts">
+	import { ChevronDown, ChevronUp, Pencil, Plus, Trash2 } from '@lucide/svelte';
+	import type { UnownSection } from '#lib/types';
+	import { oakProgressColor } from '#lib/data/oak';
+	import { sortUnownEntries, unownPercent, unownSectionCounts } from '#lib/data/unown';
+	import { tracker } from '#lib/data/store.svelte';
+	import { confirmDialog } from '#lib/ui/confirm.svelte';
+	import { ui } from '#lib/ui/state.svelte';
+	import { toast } from '#lib/ui/toast.svelte';
+	import { btnSecondary, card, iconButton } from '#lib/ui/classes';
+	import OakSectionForm from './OakSectionForm.svelte';
+	import ProgressBar from './ProgressBar.svelte';
+	import UnownPicker from './UnownPicker.svelte';
+	import UnownTile from './UnownTile.svelte';
+
+	interface Props {
+		section: UnownSection;
+		genId: string;
+	}
+
+	let { section, genId }: Props = $props();
+
+	let collapsed = $state(false);
+	let pickerOpen = $state(false);
+	let renameOpen = $state(false);
+	let selecting = $state(false);
+	let selectedIds = $state<string[]>([]);
+
+	let counts = $derived(unownSectionCounts(section));
+	let percent = $derived(unownPercent(counts));
+	let complete = $derived(counts.total > 0 && counts.caught === counts.total);
+	let displayEntries = $derived(sortUnownEntries(section.entries));
+
+	$effect(() => {
+		if (!ui.editMode) {
+			selecting = false;
+			selectedIds = [];
+		}
+	});
+
+	function toggleSelecting() {
+		selecting = !selecting;
+		if (!selecting) selectedIds = [];
+	}
+
+	function toggleSelected(id: string) {
+		selectedIds = selectedIds.includes(id)
+			? selectedIds.filter((candidate) => candidate !== id)
+			: [...selectedIds, id];
+	}
+
+	async function removeSelected() {
+		if (selectedIds.length === 0) return;
+		const count = selectedIds.length;
+		const ok = await confirmDialog.ask({
+			title: `Remove ${count} Unown form${count === 1 ? '' : 's'}?`,
+			message: `They will be removed from ${section.name}. If the stage was complete, its changelog entry is removed.`,
+			confirmLabel: 'Remove'
+		});
+		if (!ok) return;
+		tracker.deleteUnownEntries(genId, section.id, selectedIds);
+		toast.push(`${count} Unown removed.`);
+		selectedIds = [];
+		selecting = false;
+	}
+
+	async function removeSection() {
+		const ok = await confirmDialog.ask({
+			title: `Delete "${section.name}"?`,
+			message:
+				section.entries.length > 0
+					? `Its ${section.entries.length} Unown forms are removed too, along with its completion entry in the changelog.`
+					: 'The empty stage is removed.'
+		});
+		if (ok) tracker.deleteUnownSection(genId, section.id);
+	}
+
+	const selectChipClass =
+		'rounded-full border border-slate-300 bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-700 transition-colors hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800';
+	const removeChipClass =
+		'rounded-full border border-rose-300 bg-white px-2 py-0.5 text-[11px] font-semibold text-rose-600 transition-colors hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-rose-800 dark:bg-slate-900 dark:text-rose-400 dark:hover:bg-rose-950/40';
+</script>
+
+<section id="unown-{section.id}" class="{card} scroll-mt-28 target:ring-2 target:ring-sky-400/70">
+	<div class="flex items-center gap-2 px-4 py-3">
+		<button
+			type="button"
+			onclick={() => (collapsed = !collapsed)}
+			class="flex min-w-0 flex-1 items-center gap-2 text-left"
+			aria-expanded={!collapsed}
+		>
+			<ChevronDown
+				class="size-4 shrink-0 text-slate-400 transition-transform {collapsed ? '-rotate-90' : ''}"
+			/>
+			<div class="min-w-0 flex-1">
+				<div class="flex flex-wrap items-center gap-2">
+					<h3 class="truncate text-sm font-bold">{section.name}</h3>
+					{#if complete}
+						<span
+							class="rounded-full bg-emerald-100 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300"
+							>Complete</span
+						>
+					{/if}
+				</div>
+				<p class="text-[11px] text-slate-500 dark:text-slate-400">
+					{counts.caught} / {counts.total} caught
+					{#if counts.total > counts.caught}· {counts.total - counts.caught} to catch{/if}
+				</p>
+			</div>
+		</button>
+
+		<div class="flex shrink-0 items-center gap-2">
+			<div class="hidden w-24 md:block">
+				<ProgressBar percent={percent} accent={oakProgressColor(percent)} />
+			</div>
+			<span class="w-10 text-right text-xs font-semibold tabular-nums">{percent}%</span>
+			{#if ui.editMode}
+				<div class="flex items-center gap-0.5 border-l border-slate-200 pl-1.5 dark:border-slate-800">
+					<button
+						type="button"
+						class={iconButton}
+						title="Rename stage"
+						aria-label="Rename stage"
+						onclick={() => (renameOpen = true)}
+					>
+						<Pencil class="size-3.5" />
+					</button>
+					<button
+						type="button"
+						class={iconButton}
+						title="Move stage up"
+						aria-label="Move stage up"
+						onclick={() => tracker.moveUnownSection(genId, section.id, -1)}
+					>
+						<ChevronUp class="size-3.5" />
+					</button>
+					<button
+						type="button"
+						class={iconButton}
+						title="Move stage down"
+						aria-label="Move stage down"
+						onclick={() => tracker.moveUnownSection(genId, section.id, 1)}
+					>
+						<ChevronDown class="size-3.5" />
+					</button>
+					<button
+						type="button"
+						class="{iconButton} hover:!text-rose-600 dark:hover:!text-rose-400"
+						title="Delete stage"
+						aria-label="Delete stage"
+						onclick={removeSection}
+					>
+						<Trash2 class="size-3.5" />
+					</button>
+				</div>
+			{/if}
+		</div>
+	</div>
+
+	{#if !collapsed}
+		<div class="border-t border-slate-100 p-4 dark:border-slate-800">
+			{#if section.entries.length > 0}
+				{#if selecting && ui.editMode}
+					<div
+						class="mb-3 rounded-xl border border-sky-200 bg-sky-50/70 p-2 dark:border-sky-500/30 dark:bg-sky-500/10"
+					>
+						<div class="flex flex-wrap items-center gap-1.5">
+							<span class="mr-1 text-[11px] font-bold text-sky-900 dark:text-sky-200">
+								{selectedIds.length} selected
+							</span>
+							<button
+								type="button"
+								class={selectChipClass}
+								onclick={() => (selectedIds = section.entries.map((entry) => entry.id))}
+							>
+								Select all
+							</button>
+							<button
+								type="button"
+								class={selectChipClass}
+								onclick={() => (selectedIds = [])}
+								disabled={selectedIds.length === 0}
+							>
+								Clear
+							</button>
+							<button
+								type="button"
+								class={removeChipClass}
+								onclick={removeSelected}
+								disabled={selectedIds.length === 0}
+							>
+								Remove selected
+							</button>
+							<button
+								type="button"
+								class="ml-auto text-[11px] font-semibold text-sky-800 underline underline-offset-2 dark:text-sky-300"
+								onclick={toggleSelecting}
+							>
+								Done
+							</button>
+						</div>
+					</div>
+				{/if}
+				<div class="grid grid-cols-4 gap-2 sm:grid-cols-6 md:grid-cols-8 xl:grid-cols-10">
+					{#each displayEntries as entry (entry.id)}
+						<UnownTile
+							{genId}
+							sectionId={section.id}
+							{entry}
+							editable={ui.editMode}
+							selecting={selecting && ui.editMode}
+							selected={selectedIds.includes(entry.id)}
+							onselect={() => toggleSelected(entry.id)}
+						/>
+					{/each}
+				</div>
+				<div class="mt-3 flex flex-wrap gap-2">
+					<button type="button" class={btnSecondary} onclick={() => (pickerOpen = true)}>
+						<Plus class="size-4" /> Add Unown
+					</button>
+					{#if ui.editMode && !selecting}
+						<button type="button" class={btnSecondary} onclick={toggleSelecting}>
+							Select forms
+						</button>
+					{/if}
+				</div>
+			{:else}
+				<div class="flex flex-wrap items-center justify-between gap-2">
+					<p class="text-xs text-slate-500 dark:text-slate-400">
+						No Unown assigned to this stage yet.
+					</p>
+					<button type="button" class={btnSecondary} onclick={() => (pickerOpen = true)}>
+						<Plus class="size-4" /> Add Unown
+					</button>
+				</div>
+			{/if}
+		</div>
+	{/if}
+</section>
+
+{#if pickerOpen}
+	<UnownPicker
+		{genId}
+		sectionId={section.id}
+		sectionName={section.name}
+		onclose={() => (pickerOpen = false)}
+	/>
+{/if}
+
+{#if renameOpen}
+	<OakSectionForm
+		section={section}
+		onclose={() => (renameOpen = false)}
+		onsubmit={(name) => {
+			tracker.renameUnownSection(genId, section.id, name);
+			renameOpen = false;
+		}}
+	/>
+{/if}

@@ -41,9 +41,14 @@
 	}
 
 	function linkFor(entry: ChangelogEntry): string | null {
-		if (entry.oakSectionId && entry.generationId) {
+		if ((entry.oakSectionId || entry.unownSectionId) && entry.generationId) {
 			const generation = tracker.getGeneration(entry.generationId);
-			if (generation) return `/gen/${generation.id}/oak#oak-${entry.oakSectionId}`;
+			if (generation) {
+				const anchor = entry.unownSectionId
+					? `unown-${entry.unownSectionId}`
+					: `oak-${entry.oakSectionId}`;
+				return `/gen/${generation.id}/oak#${anchor}`;
+			}
 		}
 		if (!entry.gameId) return null;
 		const located = tracker.locateGame(entry.gameId);

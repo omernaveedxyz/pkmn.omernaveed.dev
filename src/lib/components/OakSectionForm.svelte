@@ -1,10 +1,9 @@
 <script lang="ts">
-	import type { OakSection } from '#lib/types';
 	import { btnPrimary, btnSecondary, input, label as labelClass } from '#lib/ui/classes';
 	import Modal from './Modal.svelte';
 
 	interface Props {
-		section?: OakSection;
+		section?: { name: string };
 		onclose: () => void;
 		onsubmit: (name: string) => void;
 	}

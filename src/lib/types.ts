@@ -62,8 +62,27 @@ export interface OakSection {
 	entries: OakEntry[];
 }
 
+/** One Unown letter (`a`–`z`) or punctuation form (`exclamation`, `question`). */
+export interface UnownEntry {
+	id: string;
+	form: string;
+	caught: boolean;
+}
+
+export interface UnownSection {
+	id: string;
+	name: string;
+	entries: UnownEntry[];
+}
+
+export interface UnownDex {
+	sections: UnownSection[];
+}
+
 export interface OakChallenge {
 	sections: OakSection[];
+	/** Optional Unown form tracker, split into the same kind of stages. */
+	unown?: UnownDex;
 }
 
 export interface Game {
@@ -115,6 +134,8 @@ export interface ChangelogEntry {
 	/** Oak section-completion entries link back to the generation's Oak page. */
 	generationId?: string;
 	oakSectionId?: string;
+	/** Unown Dex stage-completion entries also link back to its stage. */
+	unownSectionId?: string;
 }
 
 export interface AppData {

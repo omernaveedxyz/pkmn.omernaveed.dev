@@ -11,10 +11,13 @@ import type {
 	OakEntry,
 	OakSection,
 	OakStatus,
-	Reference
+	Reference,
+	UnownDex,
+	UnownSection
 } from '../types';
 import { SCHEMA_VERSION } from '../types';
 import { uid } from './ids';
+import { isUnownFormId } from './unown';
 
 /**
  * Defensively normalizes an untrusted AppData shape (imported file, edited JSON,
@@ -129,7 +132,8 @@ function normalizeIcon(raw: unknown): GameIcon | undefined {
 function normalizeOak(raw: unknown): OakChallenge | undefined {
 	if (!isRecord(raw)) return undefined;
 	return {
-		sections: Array.isArray(raw.sections) ? raw.sections.map(normalizeOakSection) : []
+		sections: Array.isArray(raw.sections) ? raw.sections.map(normalizeOakSection) : [],
+		unown: normalizeUnownDex(raw.unown)
 	};
 }
 
@@ -174,6 +178,32 @@ function normalizeOakGameIds(rawIds: unknown, legacyGameId: unknown): string[] {
 	return ids;
 }
 
+function normalizeUnownDex(raw: unknown): UnownDex | undefined {
+	if (!isRecord(raw)) return undefined;
+	const seenForms = new Set<string>();
+	return {
+		sections: Array.isArray(raw.sections)
+			? raw.sections.map((section) => normalizeUnownSection(section, seenForms))
+			: []
+	};
+}
+
+function normalizeUnownSection(raw: unknown, seenForms: Set<string>): UnownSection {
+	const obj = isRecord(raw) ? raw : {};
+	const entries = Array.isArray(obj.entries) ? obj.entries : [];
+	return {
+		id: str(obj.id) ?? uid(),
+		name: str(obj.name) ?? 'Stage',
+		entries: entries.flatMap((entry) => {
+			if (!isRecord(entry)) return [];
+			const form = str(entry.form);
+			if (!form || !isUnownFormId(form) || seenForms.has(form)) return [];
+			seenForms.add(form);
+			return [{ id: str(entry.id) ?? uid(), form, caught: entry.caught === true }];
+		})
+	};
+}
+
 function normalizeChangelogEntry(raw: unknown): ChangelogEntry {
 	const obj = isRecord(raw) ? raw : {};
 	return {
@@ -184,7 +214,8 @@ function normalizeChangelogEntry(raw: unknown): ChangelogEntry {
 		itemId: str(obj.itemId),
 		gameId: str(obj.gameId),
 		generationId: str(obj.generationId),
-		oakSectionId: str(obj.oakSectionId)
+		oakSectionId: str(obj.oakSectionId),
+		unownSectionId: str(obj.unownSectionId)
 	};
 }
 

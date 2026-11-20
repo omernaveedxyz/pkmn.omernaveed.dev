@@ -478,6 +478,85 @@ try {
 	await expectSectionBarColor('rgb(234, 179, 8)');
 	remember('progress bar turns yellow above 50%');
 
+	console.log('\nunown dex tracker');
+	await page.getByRole('button', { name: 'Enable Unown Dex' }).click();
+	await page.getByRole('heading', { name: 'Unown forms' }).waitFor();
+	const unownStages = await page.evaluate(() => {
+		const data = JSON.parse(localStorage.getItem('pkmn-tracker-data') ?? 'null');
+		const unown = data?.generations?.[0]?.oak?.unown;
+		return {
+			sections: unown?.sections?.length ?? 0,
+			names: unown?.sections?.map(
+				/** @param {{ name: string }} section */
+				(section) => section.name
+			)
+		};
+	});
+	if (unownStages.sections !== 10 || unownStages.names?.[0] !== 'Pre-Badge 1') {
+		throw new Error('Unown Dex did not mirror the Oak stages');
+	}
+	remember('unown dex enables with the oak stage names');
+
+	const unownStage1 = page.locator('section[id^="unown-"]').first();
+	await unownStage1.getByRole('button', { name: 'Add Unown' }).click();
+	const unownPicker1 = page.getByRole('dialog', { name: 'Add Unown to Pre-Badge 1' });
+	await unownPicker1.getByRole('button', { name: 'Unown A', exact: true }).click();
+	await unownPicker1.getByRole('button', { name: 'Unown B', exact: true }).click();
+	await unownPicker1.getByRole('button', { name: 'Unown !', exact: true }).click();
+	await unownPicker1.getByRole('button', { name: 'Add 3 Unown' }).click();
+	await unownStage1.getByRole('button', { name: 'Unown A', exact: true }).waitFor();
+	remember('specific unown forms can be added to a stage');
+
+	const unownOrder = await unownStage1
+		.locator('button[data-status]')
+		.evaluateAll((nodes) => nodes.map((node) => node.getAttribute('aria-label')));
+	if (unownOrder.join(',') !== 'Unown A,Unown B,Unown !') {
+		throw new Error(`unown forms are not in canonical order: ${unownOrder.join(',')}`);
+	}
+	remember('unown forms display in canonical order');
+
+	await unownStage1.getByRole('button', { name: 'Unown A', exact: true }).click();
+	const unownCaught = await unownStage1
+		.getByRole('button', { name: 'Unown A', exact: true })
+		.getAttribute('data-status');
+	if (unownCaught !== 'caught') throw new Error('unown form did not toggle to caught');
+	remember('unown forms toggle caught status');
+
+	const unownStage2 = page.locator('section[id^="unown-"]').nth(1);
+	await unownStage2.getByRole('button', { name: 'Add Unown' }).click();
+	const unownPicker2 = page.getByRole('dialog', { name: 'Add Unown to Pre-Badge 2' });
+	const assignedA = unownPicker2.getByRole('button', { name: 'Unown A', exact: true });
+	await assignedA.waitFor();
+	if (!(await assignedA.isDisabled())) {
+		throw new Error('forms assigned to another stage should be disabled');
+	}
+	await unownPicker2.getByRole('button', { name: 'Unown C', exact: true }).click();
+	await unownPicker2.getByRole('button', { name: 'Add 1 Unown' }).click();
+	await unownStage2.getByRole('button', { name: 'Unown C', exact: true }).waitFor();
+	remember('forms assigned to another stage are disabled');
+
+	await unownStage2.getByRole('button', { name: 'Unown C', exact: true }).click();
+	await page.waitForFunction(() => {
+		const data = JSON.parse(localStorage.getItem('pkmn-tracker-data') ?? 'null');
+		return Boolean(
+			data?.changelog?.some(
+				/** @param {{ text: string }} entry */
+				(entry) => entry.text === 'Completed Pre-Badge 2 of the Unown Dex in Generation 1'
+			)
+		);
+	});
+	remember('completing an unown stage logs a changelog entry');
+
+	await unownStage2.getByRole('button', { name: 'Unown C', exact: true }).click();
+	await page.waitForFunction(() => {
+		const data = JSON.parse(localStorage.getItem('pkmn-tracker-data') ?? 'null');
+		return !data?.changelog?.some(
+			/** @param {{ text: string }} entry */
+			(entry) => entry.text === 'Completed Pre-Badge 2 of the Unown Dex in Generation 1'
+		);
+	});
+	remember('un-completing an unown stage removes the entry');
+
 	await page.getByRole('link', { name: 'Generation 1' }).first().click();
 	await page.getByRole('link', { name: /Pokémon Yellow Version/ }).waitFor();
 
@@ -645,15 +724,30 @@ try {
 
 	const restoredOak = await page.evaluate(() => {
 		const data = JSON.parse(localStorage.getItem('pkmn-tracker-data') ?? 'null');
+		const unown = data?.generations?.[0]?.oak?.unown;
 		return {
 			sections: data?.generations?.[0]?.oak?.sections?.length ?? 0,
-			entries: data?.generations?.[0]?.oak?.sections?.[0]?.entries?.length ?? 0
+			entries: data?.generations?.[0]?.oak?.sections?.[0]?.entries?.length ?? 0,
+			unownSections: unown?.sections?.length ?? 0,
+			unownEntries:
+				unown?.sections?.reduce(
+					/** @param {number} sum @param {{ entries?: unknown[] }} section */
+					(sum, section) => sum + (section.entries?.length ?? 0),
+					0
+				) ?? 0,
+			unownCaught: unown?.sections?.[0]?.entries?.[0]?.caught ?? false
 		};
 	});
-	if (restoredOak.sections !== 10 || restoredOak.entries !== 3) {
-		throw new Error('Oak tracker was not preserved by the backup');
+	if (
+		restoredOak.sections !== 10 ||
+		restoredOak.entries !== 3 ||
+		restoredOak.unownSections !== 10 ||
+		restoredOak.unownEntries !== 4 ||
+		restoredOak.unownCaught !== true
+	) {
+		throw new Error('Oak and Unown trackers were not preserved by the backup');
 	}
-	remember('backup restores the oak tracker');
+	remember('backup restores the oak and unown trackers');
 
 	await page.getByRole('button', { name: 'Elite Four team' }).click();
 	const viewer = page.getByRole('dialog', { name: 'Elite Four team' });
