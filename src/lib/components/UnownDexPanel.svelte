@@ -44,7 +44,7 @@
 	}
 </script>
 
-<div id="unown-dex" class="scroll-mt-28 space-y-3">
+<div id="unown-dex" class="scroll-mt-28 space-y-6">
 	{#if !dex}
 		<div
 			class="rounded-2xl border border-dashed border-slate-300 bg-slate-50/80 p-5 sm:p-6 dark:border-slate-700 dark:bg-slate-900/40"
