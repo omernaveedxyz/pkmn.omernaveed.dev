@@ -2,8 +2,7 @@
  * Minimal accountless sync API for the personal Pokémon tracker.
  *
  * KV layout:
- *   manifest:<groupId>          JSON manifest (devices, pairing code, version)
- *   doc:<groupId>               JSON { version, iv, ciphertext }
+ *   manifest:<groupId>          JSON manifest (devices, pairing code, encrypted doc)
  *   images:<groupId>            JSON { [imageId]: hash }
  *   image:<groupId>:<imageId>   encrypted image bytes
  *   seen:<groupId>:<deviceId>   last-seen timestamp
@@ -75,7 +74,7 @@ async function readJson(request) {
 }
 
 async function getManifest(env, groupId) {
-	const raw = await env.SYNC_KV.get(manifestKey(groupId));
+	const raw = await env.SYNC_KV.get(manifestKey(groupId), { cacheTtl: 30 });
 	if (!raw) return null;
 	try {
 		return JSON.parse(raw);
@@ -336,7 +335,7 @@ export async function onRequest(context) {
 		if (route === 'images' && context.request.method === 'GET') {
 			const verified = await verifyRequest(context, manifest, ['approved']);
 			if (verified.response) return verified.response;
-			const raw = await env.SYNC_KV.get(imagesKey(groupId));
+			const raw = await env.SYNC_KV.get(imagesKey(groupId), { cacheTtl: 30 });
 			let images = {};
 			if (raw) {
 				try {
@@ -359,7 +358,7 @@ export async function onRequest(context) {
 			await env.SYNC_KV.put(imageKey(groupId, imageId), verified.body.buffer, {
 				metadata: { hash }
 			});
-			const raw = await env.SYNC_KV.get(imagesKey(groupId));
+			const raw = await env.SYNC_KV.get(imagesKey(groupId), { cacheTtl: 30 });
 			let images = {};
 			if (raw) {
 				try {
@@ -379,7 +378,10 @@ export async function onRequest(context) {
 			if (verified.response) return verified.response;
 			const imageId = url.searchParams.get('imageId') ?? '';
 			if (!imageId) return fail('Missing image id.');
-			const bytes = await env.SYNC_KV.get(imageKey(groupId, imageId), 'arrayBuffer');
+			const bytes = await env.SYNC_KV.get(imageKey(groupId, imageId), {
+				type: 'arrayBuffer',
+				cacheTtl: 30
+			});
 			await touchSeen(env, groupId, verified.device.id);
 			if (!bytes) return fail('Image not found.', 404);
 			return new Response(bytes, {

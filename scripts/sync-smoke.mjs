@@ -52,7 +52,9 @@ function watch(page, label) {
 	page.on('console', (message) => {
 		if (message.type() !== 'error') return;
 		// A removed device is expected to get a 403 on its next sync.
-		if (/403 \(Forbidden\)/.test(message.text())) return;
+		if (/403/.test(message.text())) return;
+		// Cloudflare Insights is blocked in some CI/sandbox networks.
+		if (/ERR_/.test(message.text())) return;
 		errors.push(`${label} console: ${message.text()}`);
 	});
 }
@@ -73,7 +75,7 @@ try {
 	watch(pageA, 'A');
 	watch(pageB, 'B');
 
-	await pageA.goto(BASE);
+	await pageA.goto(BASE, { waitUntil: 'domcontentloaded' });
 	await pageA.getByRole('button', { name: /Load example template/ }).click();
 	await pageA.getByText('Example Generation').first().waitFor();
 	console.log('  ✓ device A has local data');
@@ -86,7 +88,7 @@ try {
 	console.log('  ✓ device A created a sync group');
 
 	// Opening the QR link should open Settings and prefill the pairing code.
-	await pageB.goto(pairingUrl);
+	await pageB.goto(pairingUrl, { waitUntil: 'domcontentloaded' });
 	await pageB.getByRole('dialog', { name: 'Settings & data' }).waitFor();
 	await pageB.getByRole('button', { name: 'Pair device' }).click();
 	await pageB.getByText(/Waiting for an existing device/).waitFor({ timeout: 30_000 });

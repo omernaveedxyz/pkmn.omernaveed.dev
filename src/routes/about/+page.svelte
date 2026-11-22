@@ -95,10 +95,11 @@
 			</ul>
 		</div>
 		<div class="{card} p-4">
-			<h2 class="text-sm font-bold">Your data, only here</h2>
+			<h2 class="text-sm font-bold">Your data, your devices</h2>
 			<p class="mt-2 text-xs leading-relaxed text-slate-600 dark:text-slate-400">
-				Progress is stored in this browser's localStorage. No account, no server copy. Keep a backup
-				with <button type="button" class="font-semibold underline" onclick={() => ui.openSettings()}>Settings → Export</button>.
+				Progress is stored in this browser first. No account is required. Optional sync keeps an
+				end-to-end-encrypted copy in Cloudflare for your approved devices. Keep a backup with
+				<button type="button" class="font-semibold underline" onclick={() => ui.openSettings()}>Settings → Export</button>.
 			</p>
 		</div>
 	</div>
