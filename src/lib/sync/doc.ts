@@ -56,30 +56,40 @@ function reconcileArray(draft: unknown[], target: unknown[]): void {
 
 	const targetIds = new Set((target as Array<{ id: string }>).map((item) => item.id));
 
-	// Remove deleted entities.
+	// Remove deleted entities, keeping a lookup for the update pass. Scanning the
+	// draft once per entity is quadratic once Automerge's proxy overhead is
+	// included, which made large trackers take seconds per save.
+	const draftById = new Map<string, unknown>();
+	for (const item of draft) {
+		if (isIdRecord(item) && targetIds.has(item.id)) draftById.set(item.id, item);
+	}
 	for (let index = draft.length - 1; index >= 0; index -= 1) {
 		const item = draft[index];
 		if (!isIdRecord(item) || !targetIds.has(item.id)) draft.splice(index, 1);
 	}
 
-	// Add new entities.
-	for (const targetItem of target as Array<{ id: string }>) {
-		if (!draft.some((item) => isIdRecord(item) && item.id === targetItem.id)) {
+	// Add new entities and update existing ones in place so concurrent field
+	// edits keep merging.
+	for (const targetItem of target as Array<Record<string, unknown> & { id: string }>) {
+		const current = draftById.get(targetItem.id);
+		if (current === undefined) {
 			draft.push(cloneValue(targetItem));
+		} else if (isRecord(current)) {
+			reconcileObject(current, targetItem);
 		}
 	}
 
-	// Update existing entities in place so concurrent field edits keep merging.
-	for (const targetItem of target as Array<Record<string, unknown> & { id: string }>) {
-		const current = draft.find((item) => isIdRecord(item) && item.id === targetItem.id);
-		if (isRecord(current)) reconcileObject(current, targetItem);
+	let orderMatches = draft.length === target.length;
+	if (orderMatches) {
+		for (let index = 0; index < draft.length; index += 1) {
+			const item = draft[index];
+			if (!isIdRecord(item) || item.id !== (target[index] as { id: string }).id) {
+				orderMatches = false;
+				break;
+			}
+		}
 	}
-
-	const targetOrder = (target as Array<{ id: string }>).map((item) => item.id);
-	const draftOrder = draft
-		.filter(isIdRecord)
-		.map((item) => item.id);
-	if (draftOrder.join('\u0000') !== targetOrder.join('\u0000')) {
+	if (!orderMatches) {
 		// Automerge cannot insert an existing document object at a new position.
 		// Recreate the list only when its order actually changed.
 		draft.splice(0, draft.length, ...cloneValue(target));
@@ -97,10 +107,12 @@ export function trackerData(doc: TrackerDoc): AppData {
 }
 
 export function updateTrackerDoc(doc: TrackerDoc, data: AppData): TrackerDoc {
+	// Callers pass plain data (a JSON snapshot or trackerData output), so the
+	// extra stringify/parse clone here would only add latency to every save.
 	return Automerge.change(doc, (draft) => {
 		reconcileObject(
 			draft as unknown as Record<string, unknown>,
-			toJsonValue(data) as unknown as Record<string, unknown>
+			data as unknown as Record<string, unknown>
 		);
 	}) as unknown as TrackerDoc;
 }

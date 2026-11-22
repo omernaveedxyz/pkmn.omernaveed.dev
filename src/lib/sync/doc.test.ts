@@ -62,6 +62,30 @@ describe('tracker CRDT', () => {
 		]);
 	});
 
+	it('reconciles large keyed lists by id', () => {
+		const base = clone(exampleData());
+		base.generations[0].games[0].checklist = Array.from({ length: 200 }, (_, index) => ({
+			id: `item-${index}`,
+			label: `Item ${index}`,
+			state: index % 2 === 0 ? 'todo' : 'done',
+			children: []
+		}));
+		const doc = createTrackerDoc(base);
+		const next = clone(base);
+		const checklist = next.generations[0].games[0].checklist;
+		checklist[10].state = 'done';
+		checklist.splice(5, 3);
+		checklist.push({ id: 'item-new', label: 'New item', state: 'todo', children: [] });
+
+		const result = trackerData(updateTrackerDoc(doc, next));
+		const items = result.generations[0].games[0].checklist;
+
+		expect(items).toHaveLength(198);
+		expect(items.find((item) => item.id === 'item-10')?.state).toBe('done');
+		expect(items.some((item) => item.id === 'item-5')).toBe(false);
+		expect(items.map((item) => item.id)).toEqual(checklist.map((item) => item.id));
+	});
+
 	it('drops undefined fields instead of storing them', () => {
 		const base = exampleData();
 		const doc = createTrackerDoc(base);

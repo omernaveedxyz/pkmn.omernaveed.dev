@@ -40,7 +40,9 @@ pnpm dev             # http://localhost:5173
 ## How data works
 
 - Tracker data is stored in the browser you use: an Automerge CRDT document in IndexedDB with a
-  JSON cache in `localStorage` (`pkmn-tracker-data`). Memory images live in IndexedDB.
+  JSON cache in `localStorage` (`pkmn-tracker-data`). Memory images live in IndexedDB. Automerge
+  reconciliation, encoding and IndexedDB writes run in a Web Worker, so large trackers stay
+  responsive while editing.
 - **Export regularly** (Settings → Export backup, a `.zip` with images). Clearing browser data,
   switching browsers, or losing the device loses progress otherwise.
 - A data-only JSON export is available for quick, small backups without images.
@@ -60,7 +62,8 @@ Sync is optional and off by default. It is designed to be local-first: the app s
 offline, and the cloud only stores encrypted data.
 
 - **CRDT:** tracker state is an Automerge document stored in IndexedDB, so concurrent offline edits
-  from multiple devices merge instead of overwriting each other.
+  from multiple devices merge instead of overwriting each other. The document lives in a Web
+  Worker, keeping reconciliation and encoding off the interface thread.
 - **Realtime delivery:** a SQLite-backed Durable Object keeps a WebSocket open per device and fans
   out encrypted document updates immediately. KV remains the durable store and polling fallback.
 - **End-to-end encryption:** the tracker document and each memory image are encrypted with a
@@ -83,7 +86,7 @@ offline, and the cloud only stores encrypted data.
 - `functions/sync/[[path]].js` — serverless sync API and WebSocket proxy (Pages Function)
 - `sync-worker/` — Durable Object Worker for realtime fan-out and encrypted-doc caching
 - `wrangler.toml` — `SYNC_KV` and `SYNC_ROOMS` bindings
-- `src/lib/sync/` — Automerge document bridge, crypto, API client, sync manager, local state
+- `src/lib/sync/` — Automerge document bridge and worker, crypto, API client, sync manager, local state
 - `src/lib/components/SyncSettings.svelte` — pairing/approval/device UI
 
 Deploy the Worker before Pages (`pnpm deploy:sync-worker`, or the CI workflow does both). The

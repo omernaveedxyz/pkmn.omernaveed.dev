@@ -184,7 +184,7 @@ class SyncStore {
 					}
 				]
 			};
-			const rawDoc = tracker.docBinary();
+			const rawDoc = await tracker.docBinary();
 			const encryptedDoc = await encryptBinary(groupKey, rawDoc);
 			const created = await createGroup(groupId, manifest, {
 				version: 1,
@@ -452,12 +452,12 @@ class SyncStore {
 		]);
 		const bytes = await decryptBinary(this.config.groupKey, combined);
 		if (this.config.initialSync) {
-			tracker.replaceDoc(bytes, broadcast);
+			await tracker.replaceDoc(bytes, broadcast);
 			this.lastPushedHash = await sha256Base64Url(bytes);
 			this.config = { ...this.config, initialSync: false };
 			await saveSyncConfig(this.config);
 		} else {
-			tracker.mergeDoc(bytes, broadcast);
+			await tracker.mergeDoc(bytes, broadcast);
 		}
 		this.docVersion = remote.version;
 	}
@@ -470,7 +470,7 @@ class SyncStore {
 			tracker.data.rules.trim().length > 0;
 		// A newly paired device adopts the group's document before it may push.
 		if (this.config.initialSync && !hasContent) return;
-		const bytes = tracker.docBinary();
+		const bytes = await tracker.docBinary();
 		const hash = await sha256Base64Url(bytes);
 		if (hash === this.lastPushedHash) return;
 		const encrypted = await encryptBinary(this.config.groupKey, bytes);
@@ -487,7 +487,7 @@ class SyncStore {
 			if (!(error instanceof SyncApiError) || error.status !== 409) throw error;
 			const remote = await fetchDoc(this.config);
 			if (remote) await this.applyRemoteDoc(remote, true);
-			const retryBytes = tracker.docBinary();
+			const retryBytes = await tracker.docBinary();
 			const retryHash = await sha256Base64Url(retryBytes);
 			const retry = await encryptBinary(this.config.groupKey, retryBytes);
 			this.docVersion = await pushDoc(this.config, {

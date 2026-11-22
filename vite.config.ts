@@ -4,6 +4,11 @@ import tailwindcss from '@tailwindcss/vite';
 import { defineConfig } from 'vite';
 
 export default defineConfig({
+	worker: {
+		// Automerge's WASM loader uses top-level await, which the default IIFE
+		// worker bundle cannot represent.
+		format: 'es'
+	},
 	plugins: [
 		tailwindcss(),
 		sveltekit({
