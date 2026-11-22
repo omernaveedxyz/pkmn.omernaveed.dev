@@ -94,15 +94,21 @@ try {
 	await pageB.getByText(/Waiting for an existing device/).waitFor({ timeout: 30_000 });
 	console.log('  ✓ device B joined and is waiting for approval');
 
-	await pageA.getByRole('button', { name: 'Sync now' }).click();
+	// Manifest writes can take a few seconds to become visible from another colo.
+	for (let attempt = 0; attempt < 18; attempt += 1) {
+		const syncButton = pageA.getByRole('button', { name: 'Sync now' });
+		if (await syncButton.isEnabled()) await syncButton.click();
+		if (await pageA.getByText('Waiting for approval').isVisible().catch(() => false)) break;
+		await pageA.waitForTimeout(5000);
+	}
 	await pageA.getByText('Waiting for approval').waitFor({ timeout: 30_000 });
 	await pageA.getByRole('button', { name: 'Approve' }).click();
 	console.log('  ✓ device A approved device B');
 
-	await pageB.getByText(/This device was approved/).waitFor({ timeout: 30_000 });
-	await pageB.getByText('Up to date').waitFor({ timeout: 30_000 });
+	await pageB.getByText(/This device was approved/).waitFor({ timeout: 60_000 });
+	await pageB.getByText('Up to date').waitFor({ timeout: 60_000 });
 	await pageB.getByRole('dialog', { name: 'Settings & data' }).getByRole('button', { name: 'Close' }).click();
-	await pageB.getByText('Example Generation').first().waitFor({ timeout: 30_000 });
+	await pageB.getByText('Example Generation').first().waitFor({ timeout: 60_000 });
 	console.log('  ✓ device B received the initial document');
 
 	// Add a memory on A; verify it and its image arrive on B.
@@ -126,20 +132,20 @@ try {
 
 	await pageA.getByRole('button', { name: 'Settings and data' }).click();
 	await pageA.getByRole('button', { name: 'Sync now' }).click();
-	await pageA.getByText('Up to date').waitFor({ timeout: 30_000 });
+	await pageA.getByText('Up to date').waitFor({ timeout: 60_000 });
 	await pageA.getByRole('dialog', { name: 'Settings & data' }).getByRole('button', { name: 'Close' }).click();
 
 	await pageB.getByRole('button', { name: 'Settings and data' }).click();
 	await pageB.getByRole('button', { name: 'Sync now' }).click();
-	await pageB.getByText('Up to date').waitFor({ timeout: 30_000 });
+	await pageB.getByText('Up to date').waitFor({ timeout: 60_000 });
 	await pageB.getByRole('dialog', { name: 'Settings & data' }).getByRole('button', { name: 'Close' }).click();
 	await pageB.getByRole('link', { name: 'Example Generation' }).click();
 	await pageB.getByRole('link', { name: /Example Game A/ }).click();
-	await pageB.getByText('Synced memory').waitFor({ timeout: 30_000 });
+	await pageB.getByText('Synced memory').waitFor({ timeout: 60_000 });
 	await pageB.waitForFunction(
 		() => Boolean(document.querySelector('img[src^="blob:"]')),
 		undefined,
-		{ timeout: 30_000 }
+		{ timeout: 60_000 }
 	);
 	console.log('  ✓ memory metadata and image synced to device B');
 
