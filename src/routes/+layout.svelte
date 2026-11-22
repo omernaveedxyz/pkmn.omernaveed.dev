@@ -9,7 +9,6 @@
 		BookOpen,
 		History,
 		LayoutDashboard,
-		Monitor,
 		Moon,
 		PencilLine,
 		Settings,
@@ -113,7 +112,7 @@
 				</svg>
 				<span class="hidden flex-col leading-tight min-[360px]:flex">
 					<span class="text-sm font-extrabold tracking-tight whitespace-nowrap sm:text-base"
-						><span class="hidden sm:inline">100% </span>Pokémon</span
+						><span class="hidden sm:inline">100%&nbsp;</span>Pokémon</span
 					>
 					<span
 						class="hidden text-[10px] font-semibold tracking-[0.18em] text-slate-500 uppercase sm:block dark:text-slate-400"
@@ -172,7 +171,17 @@
 					title={`Theme: ${themeLabel} — switch to ${nextThemeLabel}`}
 				>
 					{#if themeMode === 'auto'}
-						<Monitor class="size-4" />
+						<svg
+							viewBox="0 0 24 24"
+							class="size-4"
+							fill="none"
+							stroke="currentColor"
+							stroke-width="2"
+							aria-hidden="true"
+						>
+							<circle cx="12" cy="12" r="9" />
+							<path d="M12 3a9 9 0 0 1 0 18Z" fill="currentColor" stroke="none" />
+						</svg>
 					{:else if themeMode === 'dark'}
 						<Moon class="size-4" />
 					{:else}
