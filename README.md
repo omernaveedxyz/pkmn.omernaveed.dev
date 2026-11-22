@@ -34,7 +34,6 @@ pnpm dev             # http://localhost:5173
 | `pnpm test` | Unit tests (Vitest) |
 | `pnpm smoke` | End-to-end smoke test (Playwright + preview build) |
 | `pnpm smoke:sync` | Two-device sync smoke test (needs `pnpm build`; set `SYNC_BASE_URL` for a deployed instance) |
-| `pnpm smoke:migration` | Local KV → Durable Object migration test (temporary, remove after migration) |
 | `pnpm deploy:sync-worker` | Deploy the realtime Durable Object Worker |
 | `pnpm import:notes` | Parse `sample/` Apple Notes exports into `data-backup/gen1.json` |
 
@@ -97,10 +96,10 @@ requests, 100,000 SQLite rows written, 5 GB storage) are far above what a person
 The API stores only encrypted documents and images plus device public keys and pairing metadata.
 
 For local end-to-end testing run `pnpm build && pnpm smoke:sync`; it starts the sync Worker and
-Pages dev server, then cleans up its test group through the signed `delete-group` route. Existing
-groups written to the old KV store are copied into their Durable Object on first access; the
-Worker keeps a temporary read-only `SYNC_KV` binding for that migration. Once every group has been
-opened, remove the binding and the `pnpm smoke:migration` script.
+Pages dev server, then cleans up its test group through the signed `delete-group` route.
+
+Sync does not use Workers KV. The earlier KV namespace was migrated into each group's Durable
+Object and has been deleted.
 
 ### Pages
 

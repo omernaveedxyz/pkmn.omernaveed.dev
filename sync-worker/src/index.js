@@ -5,9 +5,6 @@
  * manifest, latest document, images and device last-seen timestamps. WebSocket
  * clients receive encrypted updates immediately. No plaintext ever reaches this
  * Worker.
- *
- * KV is only read once per existing group to migrate data written by the old
- * Pages Function; new writes always go to SQLite.
  */
 
 const encoder = new TextEncoder();
@@ -172,7 +169,6 @@ export class SyncRoom {
 		this.env = env;
 		this.sql = state.storage.sql;
 		this.schemaReady = false;
-		this.seedPromise = null;
 		try {
 			// Keep application-level keepalives cheap without waking the object.
 			this.state.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
@@ -202,6 +198,11 @@ export class SyncRoom {
 	}
 
 	// --------------------------------------------------------------- storage
+
+	getManifest() {
+		this.ensureSchema();
+		return this.readManifest();
+	}
 
 	readManifest() {
 		const rows = this.sql.exec('SELECT json FROM manifest WHERE id = 1').toArray();
@@ -272,81 +273,6 @@ export class SyncRoom {
 		);
 	}
 
-	// ------------------------------------------------------------- migration
-
-	async getManifest(groupId) {
-		this.ensureSchema();
-		if (!this.readMeta('seeded') && !this.readMeta('deleted') && this.env.SYNC_KV) {
-			if (!this.seedPromise) {
-				this.seedPromise = this.seedFromKv(groupId).finally(() => {
-					this.seedPromise = null;
-				});
-			}
-			await this.seedPromise;
-		}
-		return this.readManifest();
-	}
-
-	/**
-	 * One-time copy of a group written by the old KV-backed API. Reads from KV
-	 * only; successful copies are marked so KV is never read for this group again.
-	 */
-	async seedFromKv(groupId) {
-		try {
-			const raw = await this.env.SYNC_KV.get(`manifest:${groupId}`, { cacheTtl: 30 });
-			if (!raw) return;
-			const stored = JSON.parse(raw);
-			if (!stored || !Array.isArray(stored.devices)) return;
-
-			const doc = stored.doc;
-			const manifest = publicManifest(stored);
-			// A manifest broadcast from the old API may already be newer; keep it.
-			if (!this.readManifest()) this.writeManifest(manifest);
-
-			const existingDoc = this.readDoc();
-			if (doc && (!existingDoc || Number(doc.version) > Number(existingDoc.version))) {
-				this.writeDoc(doc);
-			}
-
-			const imagesRaw = await this.env.SYNC_KV.get(`images:${groupId}`, { cacheTtl: 30 });
-			if (imagesRaw) {
-				let index = {};
-				try {
-					index = JSON.parse(imagesRaw);
-				} catch {
-					index = {};
-				}
-				for (const [imageId, hash] of Object.entries(index)) {
-					if (typeof hash !== 'string') continue;
-					const bytes = await this.env.SYNC_KV.get(`image:${groupId}:${imageId}`, {
-						type: 'arrayBuffer',
-						cacheTtl: 30
-					});
-					if (!bytes) continue;
-					this.sql.exec(
-						'INSERT OR IGNORE INTO images (image_id, hash, bytes) VALUES (?, ?, ?)',
-						imageId,
-						hash,
-						bytes
-					);
-				}
-			}
-
-			for (const device of manifest.devices) {
-				const seen = await this.env.SYNC_KV.get(`seen:${groupId}:${device.id}`);
-				if (!seen) continue;
-				this.sql.exec(
-					'INSERT OR IGNORE INTO seen (device_id, seen_at) VALUES (?, ?)',
-					device.id,
-					Number(seen)
-				);
-			}
-			this.writeMeta('seeded', new Date().toISOString());
-		} catch (error) {
-			console.error('sync KV migration failed', error);
-		}
-	}
-
 	// ---------------------------------------------------------------- routing
 
 	async fetch(request) {
@@ -377,11 +303,6 @@ export class SyncRoom {
 				this.writeDoc(message.doc);
 			}
 
-			if (message?.type === 'manifest' && message.manifest?.devices) {
-				// Keep the object's manifest fresh during the old KV-backed rollout.
-				this.writeManifest(message.manifest);
-			}
-
 			if (message?.type === 'revoke' && typeof message.deviceId === 'string') {
 				this.closeDevice(message.deviceId);
 				return new Response('ok');
@@ -395,7 +316,7 @@ export class SyncRoom {
 	async handleLive(request, url) {
 		const groupId = url.searchParams.get('groupId') ?? '';
 		if (!validGroupId(groupId)) return fail('Missing or invalid group id.');
-		const manifest = await this.getManifest(groupId);
+		const manifest = this.getManifest();
 		if (!manifest) return fail('Sync group not found.', 404);
 		const verified = await verifyLiveRequest(request, manifest);
 		if (verified.response) return verified.response;
@@ -424,7 +345,7 @@ export class SyncRoom {
 			}
 
 			if (!validGroupId(groupId)) return fail('Missing or invalid group id.');
-			const manifest = await this.getManifest(groupId);
+			const manifest = this.getManifest();
 			if (!manifest) return fail('Sync group not found.', 404);
 
 			if (route === 'manifest' && request.method === 'GET') {
@@ -576,7 +497,6 @@ export class SyncRoom {
 				this.sql.exec('DELETE FROM images');
 				this.sql.exec('DELETE FROM seen');
 				this.writeMeta('deleted', new Date().toISOString());
-				this.writeMeta('seeded', new Date().toISOString());
 				this.closeAll('Sync group deleted');
 				return json({ ok: true });
 			}
@@ -607,12 +527,11 @@ export class SyncRoom {
 		) {
 			return fail('Invalid initial document.');
 		}
-		if (await this.getManifest(body.groupId)) return fail('Sync group already exists.', 409);
-		this.sql.exec("DELETE FROM meta WHERE key IN ('deleted', 'seeded')");
+		if (this.getManifest()) return fail('Sync group already exists.', 409);
+		this.sql.exec("DELETE FROM meta WHERE key = 'deleted'");
 		manifest.version = 1;
 		manifest.createdAt = new Date().toISOString();
 		this.writeManifest(manifest);
-		this.writeMeta('seeded', new Date().toISOString());
 		if (body.doc) {
 			this.writeDoc({ version: 1, iv: body.doc.iv, ciphertext: body.doc.ciphertext });
 		}
@@ -624,7 +543,7 @@ export class SyncRoom {
 		if (!body || !validGroupId(body.groupId) || !validDevice(body.device)) {
 			return fail('Invalid join request.');
 		}
-		const manifest = await this.getManifest(body.groupId);
+		const manifest = this.getManifest();
 		if (!manifest) return fail('Sync group not found.', 404);
 		if (!manifest.codeHash || !manifest.codeExpiresAt) {
 			return fail('This sync group is not accepting new devices.', 403);
