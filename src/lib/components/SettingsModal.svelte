@@ -12,6 +12,7 @@
 	import { toast } from '#lib/ui/toast.svelte';
 	import { btnDanger, btnPrimary, btnSecondary } from '#lib/ui/classes';
 	import Modal from './Modal.svelte';
+	import SyncSettings from './SyncSettings.svelte';
 
 	let importing = $state(false);
 	let exporting = $state(false);
@@ -138,10 +139,12 @@
 <Modal open={ui.settingsOpen} title="Settings & data" onclose={() => ui.closeSettings()}>
 	<div class="space-y-6">
 		<section class="rounded-xl bg-slate-50 p-4 dark:bg-slate-950/60">
-			<h3 class="text-sm font-bold">Your data lives in this browser only</h3>
+			<h3 class="text-sm font-bold">Your data lives in this browser first</h3>
 			<p class="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-400">
-				There is no account and no server copy. Clearing this site's browser data, using a different
-				browser, or losing this device loses your progress — unless you exported a backup.
+				There is no account. Your tracker is stored locally and works offline. If you enable Sync,
+				an end-to-end-encrypted copy is kept in Cloudflare for your paired devices only. Clearing
+				this site's browser data or losing the device loses the local copy — unless you exported a
+				backup or have sync enabled.
 			</p>
 			<dl class="mt-3 grid grid-cols-2 gap-x-4 gap-y-1.5 text-xs">
 				<div class="flex justify-between gap-2">
@@ -221,6 +224,8 @@
 				version is smaller, which can noticeably shrink backups. Quality may drop slightly.
 			</p>
 		</section>
+
+		<SyncSettings />
 
 		<section class="space-y-2">
 			<h3 class="text-sm font-bold">Danger zone</h3>

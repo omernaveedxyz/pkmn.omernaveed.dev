@@ -1,0 +1,182 @@
+/**
+ * Two-device sync smoke test.
+ *
+ * Runs `wrangler pages dev` with a local KV namespace, then drives two isolated
+ * browser contexts through setup, pairing, approval, document/image sync,
+ * pairing-code rotation, and device removal.
+ *
+ *   pnpm build && pnpm smoke:sync
+ */
+import { spawn } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { chromium } from 'playwright';
+
+const PORT = 4195;
+const BASE = `http://localhost:${PORT}`;
+
+if (!existsSync('build/index.html')) {
+	console.error('build/ is missing — run `pnpm build` first.');
+	process.exit(1);
+}
+
+const server = spawn(
+	'npx',
+	['--yes', 'wrangler@4.161.0', 'pages', 'dev', 'build', '--port', String(PORT)],
+	{ stdio: 'ignore' }
+);
+
+for (let attempt = 0; attempt < 80; attempt += 1) {
+	try {
+		if ((await fetch(BASE)).ok) break;
+	} catch {
+		/* wait for wrangler */
+	}
+	await sleep(250);
+}
+
+const browser = await chromium.launch();
+/** @type {string[]} */
+const errors = [];
+/** @param {import('playwright').Page} page @param {string} label */
+function watch(page, label) {
+	page.on('pageerror', (error) => errors.push(`${label}: ${String(error)}`));
+	page.on('console', (message) => {
+		if (message.type() !== 'error') return;
+		// A removed device is expected to get a 403 on its next sync.
+		if (/403 \(Forbidden\)/.test(message.text())) return;
+		errors.push(`${label} console: ${message.text()}`);
+	});
+}
+
+try {
+	const a = await browser.newContext({
+		viewport: { width: 1280, height: 900 },
+		colorScheme: 'light'
+	});
+	const b = await browser.newContext({
+		viewport: { width: 390, height: 844 },
+		colorScheme: 'light',
+		isMobile: true,
+		hasTouch: true
+	});
+	const pageA = await a.newPage();
+	const pageB = await b.newPage();
+	watch(pageA, 'A');
+	watch(pageB, 'B');
+
+	await pageA.goto(BASE);
+	await pageA.getByRole('button', { name: /Load example template/ }).click();
+	await pageA.getByText('Example Generation').first().waitFor();
+	console.log('  ✓ device A has local data');
+
+	await pageA.getByRole('button', { name: 'Settings and data' }).click();
+	await pageA.getByRole('button', { name: /Set up sync on this device/ }).click();
+	await pageA.getByText(/#sync=/).waitFor({ timeout: 30_000 });
+	const pairingUrl = (await pageA.getByText(/#sync=/).textContent())?.trim();
+	if (!pairingUrl) throw new Error('no pairing URL was generated');
+	console.log('  ✓ device A created a sync group');
+
+	// Opening the QR link should open Settings and prefill the pairing code.
+	await pageB.goto(pairingUrl);
+	await pageB.getByRole('dialog', { name: 'Settings & data' }).waitFor();
+	await pageB.getByRole('button', { name: 'Pair device' }).click();
+	await pageB.getByText(/Waiting for an existing device/).waitFor({ timeout: 30_000 });
+	console.log('  ✓ device B joined and is waiting for approval');
+
+	await pageA.getByRole('button', { name: 'Sync now' }).click();
+	await pageA.getByText('Waiting for approval').waitFor({ timeout: 30_000 });
+	await pageA.getByRole('button', { name: 'Approve' }).click();
+	console.log('  ✓ device A approved device B');
+
+	await pageB.getByText(/This device was approved/).waitFor({ timeout: 30_000 });
+	await pageB.getByRole('dialog', { name: 'Settings & data' }).getByRole('button', { name: 'Close' }).click();
+	await pageB.getByText('Example Generation').first().waitFor({ timeout: 30_000 });
+	console.log('  ✓ device B received the initial document');
+
+	// Add a memory on A; verify it and its image arrive on B.
+	await pageA.getByRole('dialog', { name: 'Settings & data' }).getByRole('button', { name: 'Close' }).click();
+	await pageA.getByRole('link', { name: 'Example Generation' }).click();
+	await pageA.getByRole('link', { name: /Example Game A/ }).click();
+	await pageA.getByRole('button', { name: 'Add memory' }).click();
+	const memoryDialog = pageA.getByRole('dialog', { name: 'Add memory' });
+	const png = Buffer.from(
+		'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
+		'base64'
+	);
+	await memoryDialog.locator('input[type="file"]').setInputFiles({
+		name: 'sync.png',
+		mimeType: 'image/png',
+		buffer: png
+	});
+	await memoryDialog.getByLabel('Caption').fill('Synced memory');
+	await memoryDialog.getByRole('button', { name: 'Add memory' }).click();
+	await pageA.getByText('Synced memory').waitFor();
+
+	await pageA.getByRole('button', { name: 'Settings and data' }).click();
+	await pageA.getByRole('button', { name: 'Sync now' }).click();
+	await pageA.waitForTimeout(2500);
+	await pageA.getByRole('dialog', { name: 'Settings & data' }).getByRole('button', { name: 'Close' }).click();
+
+	await pageB.getByRole('button', { name: 'Settings and data' }).click();
+	await pageB.getByRole('button', { name: 'Sync now' }).click();
+	await pageB.waitForTimeout(2500);
+	await pageB.getByRole('dialog', { name: 'Settings & data' }).getByRole('button', { name: 'Close' }).click();
+	await pageB.getByRole('link', { name: 'Example Generation' }).click();
+	await pageB.getByRole('link', { name: /Example Game A/ }).click();
+	await pageB.getByText('Synced memory').waitFor({ timeout: 30_000 });
+	await pageB.waitForFunction(
+		() => Boolean(document.querySelector('img[src^="blob:"]')),
+		undefined,
+		{ timeout: 30_000 }
+	);
+	console.log('  ✓ memory metadata and image synced to device B');
+
+	// Rotating the pairing code must not remove existing devices.
+	await pageA.getByRole('button', { name: 'Settings and data' }).click();
+	await pageA.getByRole('button', { name: /Rotate code|Generate code/ }).click();
+	await pageA.waitForTimeout(1500);
+	const rotatedUrl = (await pageA.getByText(/#sync=/).allTextContents())
+		.map((value) => value.trim())
+		.find((value) => value !== pairingUrl);
+	if (!rotatedUrl) throw new Error('pairing code did not rotate');
+	const deviceNamesAfterRotate = await pageA
+		.getByText('Synced devices')
+		.locator('..')
+		.innerText();
+	if (!deviceNamesAfterRotate.includes('Chrome on macOS')) {
+		throw new Error('rotating the pairing code removed existing devices');
+	}
+	console.log('  ✓ pairing code rotated without removing devices');
+
+	await pageA.getByRole('button', { name: 'Remove' }).last().click();
+	await pageA
+		.getByRole('dialog', { name: /Remove Chrome on macOS/ })
+		.getByRole('button', { name: 'Remove device' })
+		.click();
+	await pageA.waitForTimeout(1000);
+	if ((await pageA.getByRole('button', { name: 'Remove' }).count()) !== 0) {
+		throw new Error('device removal did not update the list');
+	}
+	console.log('  ✓ device B removed from the sync list');
+
+	await pageB.getByRole('button', { name: 'Settings and data' }).click();
+	await pageB.getByRole('button', { name: 'Sync now' }).click();
+	await pageB.waitForTimeout(2000);
+	const revokedText = await pageB
+		.getByRole('dialog', { name: 'Settings & data' })
+		.innerText();
+	if (!/not allowed|error/i.test(revokedText)) {
+		throw new Error('device B did not report revoked access');
+	}
+	console.log('  ✓ removed device can no longer sync');
+
+	if (errors.length) throw new Error(`Console errors:\n${errors.join('\n')}`);
+	console.log('\nSync smoke test passed.\n');
+} catch (error) {
+	console.error(`\nSync smoke test failed: ${error instanceof Error ? error.message : String(error)}\n`);
+	process.exitCode = 1;
+} finally {
+	await browser.close();
+	server.kill('SIGTERM');
+}

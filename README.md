@@ -3,8 +3,9 @@
 A personal, client-only web app for tracking a 100% Pokémon completionism challenge across every
 generation. Live at **pkmn.omernaveed.dev** (Cloudflare Pages project `pkmn-omernaveed-dev`).
 
-- **No backend, no database, no accounts.** All progress lives in each visitor's browser
-  `localStorage`.
+- **No account or self-managed backend.** Tracker data lives in each visitor's browser
+  `localStorage`/IndexedDB. Optional cross-device sync uses a small serverless Cloudflare Pages
+  Function and a KV namespace, with end-to-end encryption.
 - The deployed site ships **no personal data**. Visitors start from a blank tracker (with an
   optional example template), while the owner loads their own data from a local backup file.
 
@@ -12,6 +13,8 @@ generation. Live at **pkmn.omernaveed.dev** (Cloudflare Pages project `pkmn-omer
 
 - SvelteKit 3 + Svelte 5 (runes) with `@sveltejs/adapter-static`
 - Tailwind CSS v4
+- Automerge CRDT for offline-first sync
+- Cloudflare Pages Functions + Workers KV for the optional sync transport
 - pnpm for dependencies
 - Deployed to Cloudflare Pages (fully static, SPA fallback via `static/_redirects`)
 
@@ -30,23 +33,58 @@ pnpm dev             # http://localhost:5173
 | `pnpm check` | Svelte + TypeScript diagnostics |
 | `pnpm test` | Unit tests (Vitest) |
 | `pnpm smoke` | End-to-end smoke test (Playwright + preview build) |
+| `pnpm smoke:sync` | Two-device sync smoke test (needs `pnpm build`) |
 | `pnpm import:notes` | Parse `sample/` Apple Notes exports into `data-backup/gen1.json` |
 
 ## How data works
 
-- Everything is stored under one `localStorage` key (`pkmn-tracker-data`) in the browser you use.
+- Tracker data is stored in the browser you use: an Automerge CRDT document in IndexedDB with a
+  JSON cache in `localStorage` (`pkmn-tracker-data`). Memory images live in IndexedDB.
 - **Export regularly** (Settings → Export backup, a `.zip` with images). Clearing browser data,
   switching browsers, or losing the device loses progress otherwise.
 - A data-only JSON export is available for quick, small backups without images.
 - Importing a backup replaces the current browser's data (with a confirmation step); both zip and
   legacy JSON backups are supported.
-- **Open tabs stay in sync**: edits in one tab update every other open tab immediately through
-  `localStorage` storage events (last write wins), including tracker data, exports and theme changes.
+- **Open tabs stay in sync**: edits in one tab update every other open tab immediately through a
+  `BroadcastChannel` carrying the CRDT document, including tracker data, exports and theme changes.
   No refresh is needed.
 - **Theme defaults to your system preference**: the header theme button cycles through
   **Auto → Light → Dark**. Auto keeps following the OS setting and is represented by the absence of
   a stored value; only an explicit Light or Dark choice is saved.
 - `schemaVersion` is stored with the data so future format migrations can be applied.
+
+## Cross-device sync
+
+Sync is optional and off by default. It is designed to be local-first: the app still works fully
+offline, and the cloud only stores encrypted data.
+
+- **CRDT:** tracker state is an Automerge document stored in IndexedDB, so concurrent offline edits
+  from multiple devices merge instead of overwriting each other.
+- **End-to-end encryption:** the tracker document and each memory image are encrypted with a
+  shared AES-GCM group key. The group key is wrapped separately for each approved device using
+  ECDH, and never leaves the paired devices.
+- **Pairing:** in Settings → Sync, set up sync on the first device, then scan the QR code or copy
+  the pairing link. Pairing codes expire after 10 minutes and can be rotated without removing
+  existing devices. A new device appears as pending until an already-synced device approves it.
+- **Devices:** Settings lists every synced device with its last-seen time. Any approved device can
+  approve new devices or remove existing ones. Removing a device blocks future cloud access; its
+  local copy stays on that device.
+- **Images:** memory and game-icon images sync as separate encrypted blobs, keyed by image id. A
+  device only downloads images it does not already have.
+- **Limits:** pairing a device that already contains local tracker data prompts first and replaces
+  that local copy with the synced one. Scalar field conflicts still resolve to one value; CRDT
+  containers merge changes without whole-document overwrites.
+
+### Sync infrastructure
+
+- `functions/sync/[[path]].js` — serverless sync API (Pages Function)
+- `wrangler.toml` — `SYNC_KV` binding
+- `src/lib/sync/` — Automerge document bridge, crypto, API client, sync manager, local state
+- `src/lib/components/SyncSettings.svelte` — pairing/approval/device UI
+
+The sync API requires a Workers KV namespace bound as `SYNC_KV`. It stores only encrypted documents
+and image blobs, device public keys, and the current pairing-code hash. For local end-to-end testing
+run `pnpm build && pnpm smoke:sync`.
 
 ### Pages
 

@@ -18,6 +18,7 @@
 		"test": "vitest run",
 		"test:watch": "vitest",
 		"smoke": "node scripts/smoke.mjs",
+		"smoke:sync": "node scripts/sync-smoke.mjs",
 		"import:notes": "tsx scripts/import-notes.ts",
 		"deploy": "pnpm build && wrangler pages deploy build --project-name pkmn-omernaveed-dev --branch main"
 	},
@@ -28,6 +29,7 @@
 		"@tailwindcss/typography": "^0.5.20",
 		"@tailwindcss/vite": "^4.3.5",
 		"@types/node": "^26.6.6",
+		"@types/qrcode": "1.5.6",
 		"playwright": "1.65.0",
 		"svelte": "^5.57.2",
 		"svelte-check": "^4.6.0",
@@ -39,9 +41,11 @@
 		"wrangler": "4.161.0"
 	},
 	"dependencies": {
+		"@automerge/automerge": "3.5.0",
 		"@fontsource-variable/inter": "^5.3.0",
 		"@lucide/svelte": "1.72.0",
 		"fflate": "0.8.3",
-		"marked": "^18.2.0"
+		"marked": "^18.2.0",
+		"qrcode": "1.5.4"
 	}
 }

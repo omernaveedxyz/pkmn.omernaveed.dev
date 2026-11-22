@@ -37,8 +37,19 @@ import { isSectionComplete, oakEntryKey } from './oak';
 import { findItem, leavesOf, moveEntry, moveSibling, removeItem, reorderItem, walkItems } from './tree';
 import { isUnownFormId, isUnownSectionComplete, unownTrackedForms } from './unown';
 import { normalizeAppData } from './validate';
+import {
+	createTrackerDoc,
+	decodeTrackerDoc,
+	encodeTrackerDoc,
+	mergeTrackerDocs,
+	trackerData,
+	updateTrackerDoc,
+	type TrackerDoc
+} from '#lib/sync/doc';
+import { clearLocalDoc, loadLocalDoc, saveLocalDoc } from '#lib/sync/local';
 
 const STORAGE_KEY = 'pkmn-tracker-data';
+const DATA_UPDATED_KEY = 'pkmn-tracker-updated';
 const LAST_EXPORT_KEY = 'pkmn-tracker-last-export';
 const CHANGELOG_SYNC_KEY = 'pkmn-changelog-sync-v1';
 
@@ -59,15 +70,45 @@ class TrackerStore {
 	loaded = $state(false);
 	lastExportedAt = $state<string | null>(null);
 
+	private doc: TrackerDoc = createTrackerDoc(emptyData());
+	private docUpdatedAt = 0;
+	private docPersistTimer: ReturnType<typeof setTimeout> | null = null;
+	private docChannel: BroadcastChannel | null = null;
+	private localDocListeners = new Set<(doc: TrackerDoc) => void>();
+
 	// ---------------------------------------------------------------- lifecycle
 
-	init(): void {
+	async init(): Promise<void> {
 		if (this.loaded) return;
-		this.loaded = true;
 		this.listenForCrossTabChanges();
+		this.setupCrossTabChannel();
 		try {
+			const storedDoc = await loadLocalDoc();
 			const raw = localStorage.getItem(STORAGE_KEY);
-			if (raw) this.data = normalizeAppData(JSON.parse(raw));
+			const localUpdatedAt = Number(localStorage.getItem(DATA_UPDATED_KEY) ?? 0);
+			const localData = raw ? normalizeAppData(JSON.parse(raw)) : null;
+
+			if (storedDoc && localData && localUpdatedAt <= storedDoc.updatedAt) {
+				this.doc = decodeTrackerDoc(storedDoc.bytes);
+				this.data = trackerData(this.doc);
+				this.docUpdatedAt = storedDoc.updatedAt;
+			} else if (localData) {
+				this.data = localData;
+				this.doc =
+					storedDoc
+						? updateTrackerDoc(decodeTrackerDoc(storedDoc.bytes), localData)
+						: createTrackerDoc(localData);
+				this.docUpdatedAt = Math.max(Date.now(), localUpdatedAt);
+				localStorage.setItem(DATA_UPDATED_KEY, String(this.docUpdatedAt));
+				await this.persistDocNow();
+			} else {
+				// No JSON cache means this browser was reset (or never had data), even
+				// if an older CRDT document is still sitting in IndexedDB.
+				this.data = emptyData();
+				this.doc = createTrackerDoc(this.data);
+				this.docUpdatedAt = Date.now();
+				await this.persistDocNow();
+			}
 			this.lastExportedAt = localStorage.getItem(LAST_EXPORT_KEY);
 			// One-time backfill: earlier versions only updated existing auto entries
 			// when a completion date was edited, so dates added back then had no
@@ -80,12 +121,90 @@ class TrackerStore {
 		} catch (error) {
 			console.error('Could not load saved tracker data', error);
 		}
+		this.loaded = true;
 	}
 
-	/** Keeps every open tab in sync when another tab saves or clears data. */
-	private listenForCrossTabChanges(): void {
-		if (typeof window === 'undefined') return;
-		window.addEventListener('storage', this.handleStorageChange);
+	private setupCrossTabChannel(): void {
+		if (typeof window === 'undefined' || typeof BroadcastChannel === 'undefined') return;
+		this.docChannel = new BroadcastChannel('pkmn-tracker-crdt');
+		this.docChannel.onmessage = (event) => {
+			try {
+				this.mergeDoc(event.data as Uint8Array, false);
+			} catch (error) {
+				console.error('Could not merge tracker changes from another tab', error);
+			}
+		};
+	}
+
+	private scheduleDocPersist(): void {
+		if (this.docPersistTimer) clearTimeout(this.docPersistTimer);
+		this.docPersistTimer = setTimeout(() => {
+			this.docPersistTimer = null;
+			void this.persistDocNow();
+		}, 100);
+	}
+
+	private async persistDocNow(): Promise<void> {
+		try {
+			await saveLocalDoc(encodeTrackerDoc(this.doc), this.docUpdatedAt);
+		} catch (error) {
+			console.error('Could not persist the local CRDT document', error);
+		}
+	}
+
+	private broadcastDoc(): void {
+		try {
+			this.docChannel?.postMessage(encodeTrackerDoc(this.doc));
+		} catch {
+			/* ignore closed channels */
+		}
+	}
+
+	private notifyLocalDoc(): void {
+		for (const listener of this.localDocListeners) listener(this.doc);
+	}
+
+	/** Subscribe to locally-originated CRDT changes (not remote merges). */
+	onLocalDocChange(listener: (doc: TrackerDoc) => void): () => void {
+		this.localDocListeners.add(listener);
+		return () => this.localDocListeners.delete(listener);
+	}
+
+	/** Encoded current CRDT state for cloud sync. */
+	docBinary(): Uint8Array {
+		return encodeTrackerDoc(this.doc);
+	}
+
+	/** Merge remote CRDT bytes (cloud or another tab) into local state. */
+	mergeDoc(bytes: Uint8Array, broadcast = true): void {
+		const merged = mergeTrackerDocs(this.doc, decodeTrackerDoc(bytes));
+		const next = trackerData(merged);
+		this.doc = merged;
+		this.data = next;
+		this.docUpdatedAt = Date.now();
+		try {
+			localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+			localStorage.setItem(DATA_UPDATED_KEY, String(this.docUpdatedAt));
+		} catch {
+			/* ignore quota errors */
+		}
+		this.scheduleDocPersist();
+		if (broadcast) this.broadcastDoc();
+	}
+
+	private save(): void {
+		try {
+			const snapshot = $state.snapshot(this.data) as AppData;
+			this.doc = updateTrackerDoc(this.doc, snapshot);
+			this.docUpdatedAt = Date.now();
+			localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
+			localStorage.setItem(DATA_UPDATED_KEY, String(this.docUpdatedAt));
+			this.scheduleDocPersist();
+			this.broadcastDoc();
+			this.notifyLocalDoc();
+		} catch (error) {
+			console.error('Could not save tracker data', error);
+		}
 	}
 
 	private handleStorageChange = (event: StorageEvent): void => {
@@ -93,12 +212,19 @@ class TrackerStore {
 		if (event.storageArea && event.storageArea !== window.localStorage) return;
 
 		if (event.key === STORAGE_KEY) {
+			// BroadcastChannel carries the CRDT doc between tabs. Only fall back to
+			// the JSON cache when the channel is unavailable.
+			if (this.docChannel) return;
 			if (event.newValue === null) {
 				this.data = emptyData();
+				this.doc = createTrackerDoc(this.data);
+				this.scheduleDocPersist();
 				return;
 			}
 			try {
 				this.data = normalizeAppData(JSON.parse(event.newValue));
+				this.doc = createTrackerDoc(this.data);
+				this.scheduleDocPersist();
 			} catch (error) {
 				console.error('Could not sync tracker data from another tab', error);
 			}
@@ -113,16 +239,16 @@ class TrackerStore {
 		// storage.clear() clears every key in another tab.
 		if (event.key === null) {
 			this.data = emptyData();
+			this.doc = createTrackerDoc(this.data);
 			this.lastExportedAt = null;
+			this.scheduleDocPersist();
 		}
 	};
 
-	private save(): void {
-		try {
-			localStorage.setItem(STORAGE_KEY, JSON.stringify(this.data));
-		} catch (error) {
-			console.error('Could not save tracker data', error);
-		}
+	/** Keeps every open tab in sync when another tab saves or clears data. */
+	private listenForCrossTabChanges(): void {
+		if (typeof window === 'undefined') return;
+		window.addEventListener('storage', this.handleStorageChange);
 	}
 
 	// --------------------------------------------------------------- accessors
@@ -1057,13 +1183,19 @@ class TrackerStore {
 
 	async resetAll(): Promise<void> {
 		this.data = emptyData();
+		this.doc = createTrackerDoc(this.data);
+		this.docUpdatedAt = Date.now();
 		try {
 			localStorage.removeItem(STORAGE_KEY);
+			localStorage.removeItem(DATA_UPDATED_KEY);
 			localStorage.removeItem(LAST_EXPORT_KEY);
 		} catch {
 			/* ignore */
 		}
 		this.lastExportedAt = null;
+		await clearLocalDoc();
+		this.broadcastDoc();
+		this.notifyLocalDoc();
 		await clearImages();
 	}
 

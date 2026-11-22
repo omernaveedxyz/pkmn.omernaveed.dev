@@ -18,6 +18,7 @@
 	import SettingsModal from '#lib/components/SettingsModal.svelte';
 	import ToastHost from '#lib/components/ToastHost.svelte';
 	import { tracker } from '#lib/data/store.svelte';
+	import { sync } from '#lib/sync/state.svelte';
 	import { ui } from '#lib/ui/state.svelte';
 	import {
 		nextThemeMode,
@@ -42,7 +43,8 @@
 	}
 
 	onMount(() => {
-		tracker.init();
+		void tracker.init().then(() => sync.init());
+		if (location.hash.startsWith('#sync=')) ui.openSettings();
 		themeMode = readThemeMode(localStorage.getItem(THEME_KEY));
 
 		const media = window.matchMedia('(prefers-color-scheme: dark)');
@@ -157,11 +159,17 @@
 				<button
 					type="button"
 					onclick={() => ui.openSettings()}
-					class="rounded-lg p-2 text-slate-600 transition-colors hover:bg-slate-200/60 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800/60 dark:hover:text-white"
+					class="relative rounded-lg p-2 text-slate-600 transition-colors hover:bg-slate-200/60 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800/60 dark:hover:text-white"
 					aria-label="Settings and data"
 					title="Settings and data"
 				>
 					<Settings class="size-4" />
+					{#if sync.pendingDevices.length > 0}
+						<span
+							class="absolute top-1 right-1 size-2 rounded-full bg-amber-500 ring-2 ring-slate-50 dark:ring-slate-950"
+							aria-hidden="true"
+						></span>
+					{/if}
 				</button>
 				<button
 					type="button"
