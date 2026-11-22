@@ -456,7 +456,8 @@ class SyncStore {
 			tracker.data.generations.length > 0 ||
 			tracker.data.changelog.length > 0 ||
 			tracker.data.rules.trim().length > 0;
-		if (this.docVersion === 0 && !hasContent) return;
+		// A newly paired device adopts the group's document before it may push.
+		if (this.config.initialSync && !hasContent) return;
 		const bytes = tracker.docBinary();
 		const hash = await sha256Base64Url(bytes);
 		if (hash === this.lastPushedHash) return;
