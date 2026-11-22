@@ -416,6 +416,7 @@ class SyncStore {
 					const bytes = await decryptBinary(this.config.groupKey, combined);
 					if (this.config.initialSync) {
 						tracker.replaceDoc(bytes, true);
+						this.lastPushedHash = await sha256Base64Url(bytes);
 						this.config = { ...this.config, initialSync: false };
 						await saveSyncConfig(this.config);
 					} else {

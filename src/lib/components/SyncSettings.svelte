@@ -246,7 +246,7 @@
 						<div class="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white/80 p-2 dark:bg-slate-900/60">
 							<div class="min-w-0">
 								<p class="truncate text-xs font-semibold">{device.name}</p>
-								<p class="text-[10px] text-slate-500 dark:text-slate-400">requested {formatRequested(device.addedAt)}</p>
+								<p class="font-mono text-[10px] text-slate-500 dark:text-slate-400">{device.id.slice(0, 8)} · requested {formatRequested(device.addedAt)}</p>
 							</div>
 							<div class="flex gap-2">
 								<button type="button" class={btnPrimary} onclick={() => approve(device)} disabled={sync.busy}>
@@ -310,7 +310,7 @@
 									<span class="ml-1 rounded-full bg-emerald-100 px-1.5 py-0.5 text-[9px] font-semibold text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300">this device</span>
 								{/if}
 							</p>
-							<p class="text-[10px] text-slate-500 dark:text-slate-400">{formatSeen(device.lastSeenAt)}</p>
+							<p class="font-mono text-[10px] text-slate-500 dark:text-slate-400">{device.id.slice(0, 8)} · {formatSeen(device.lastSeenAt)}</p>
 						</div>
 						{#if !device.isCurrent}
 							<button type="button" class={btnDanger} onclick={() => remove(device)} disabled={sync.busy}>
