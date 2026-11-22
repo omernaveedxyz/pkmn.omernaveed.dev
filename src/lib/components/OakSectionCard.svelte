@@ -23,9 +23,10 @@
 		genId: string;
 		games: Game[];
 		accent: string;
+		generationNumber: number;
 	}
 
-	let { section, genId, games, accent }: Props = $props();
+	let { section, genId, games, accent, generationNumber }: Props = $props();
 
 	let collapsed = $state(false);
 	let pickerOpen = $state(false);
@@ -315,6 +316,7 @@
 							sectionId={section.id}
 							{entry}
 							{games}
+							{generationNumber}
 							editable={ui.editMode}
 							selecting={selecting && ui.editMode}
 							selected={selectedIds.includes(entry.id)}

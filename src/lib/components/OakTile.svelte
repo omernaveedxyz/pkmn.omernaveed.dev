@@ -1,8 +1,8 @@
 <script lang="ts">
-	import { ArrowUp, Check, Trash2 } from '@lucide/svelte';
+	import { ArrowUp, Check, ExternalLink, Trash2 } from '@lucide/svelte';
 	import type { Game, OakEntry } from '#lib/types';
 	import { spriteUrl } from '#lib/data/pokedex';
-	import { shortGameLabel, sortGamesByLabel } from '#lib/data/oak';
+	import { serebiiPokedexUrl, shortGameLabel, sortGamesByLabel } from '#lib/data/oak';
 	import { tracker } from '#lib/data/store.svelte';
 	import { confirmDialog } from '#lib/ui/confirm.svelte';
 	import { iconButton } from '#lib/ui/classes';
@@ -14,6 +14,7 @@
 		sectionId: string;
 		entry: OakEntry;
 		games: Game[];
+		generationNumber: number;
 		editable: boolean;
 		selecting?: boolean;
 		selected?: boolean;
@@ -26,6 +27,7 @@
 		sectionId,
 		entry,
 		games,
+		generationNumber,
 		editable,
 		selecting = false,
 		selected = false,
@@ -34,6 +36,7 @@
 	}: Props = $props();
 
 	let status = $derived(entry.status);
+	let serebiiHref = $derived(serebiiPokedexUrl(entry.dex, generationNumber));
 	let gamesOpen = $state(false);
 	let entryGames = $derived(
 		sortGamesByLabel(
@@ -177,6 +180,18 @@
 			>
 				<ArrowUp class="size-3.5" />
 			</button>
+			{#if serebiiHref}
+				<a
+					href={serebiiHref}
+					target="_blank"
+					rel="noreferrer"
+					class="{iconButton} bg-white/90 hover:!text-sky-600 dark:bg-slate-900/90 dark:hover:!text-sky-400"
+					title="Open {entry.name} on Serebii"
+					aria-label={`Open ${entry.name} on Serebii`}
+				>
+					<ExternalLink class="size-3.5" />
+				</a>
+			{/if}
 			{#if editable}
 				<button
 					type="button"

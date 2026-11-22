@@ -84,6 +84,9 @@ pnpm dev             # http://localhost:5173
   them at once. New entries start as **Any game**; clearing every game (or `Any game` in bulk)
   resets it. Selected games display alphabetically on the tile.
   Renaming/reordering/deleting sections and removing entries happen in edit mode.
+- Hover a tile and use the **link icon** to open that Pokémon's generation-specific Serebii Pokédex
+  page (for example, Noctowl in Generation 2 links to `serebii.net/pokedex-gs/164.shtml`). Custom
+  entries (dex 0) have no Serebii link.
 - Pokémon display in national dex order regardless of paste order; custom entries (dex 0) appear
   last, sorted by name. Per-game counts in the header can overlap, since a Pokémon may be available
   in several games.

@@ -301,6 +301,15 @@ try {
 	}
 	remember('oak entries display in national dex order');
 
+	const serebiiLink = page.getByRole('link', { name: 'Open Bulbasaur on Serebii' });
+	if (
+		(await serebiiLink.getAttribute('href')) !== 'https://www.serebii.net/pokedex/001.shtml' ||
+		(await serebiiLink.getAttribute('target')) !== '_blank'
+	) {
+		throw new Error('oak tile does not link to the generation serebii pokedex');
+	}
+	remember('oak tiles link to the generation serebii pokedex');
+
 	await page.getByRole('button', { name: 'Add Pokémon' }).nth(1).click();
 	const secondPicker = page.getByRole('dialog', { name: 'Add Pokémon to Pre-Badge 2' });
 	await secondPicker.getByLabel('Search Pokémon').fill('Bulbasaur');

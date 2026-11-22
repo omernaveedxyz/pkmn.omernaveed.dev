@@ -9,6 +9,7 @@ import {
 	oakSectionCounts,
 	oakTemplateSections,
 	oakTrackedKeys,
+	serebiiPokedexUrl,
 	shortGameLabel,
 	sortGamesByLabel,
 	sortOakEntries
@@ -153,6 +154,22 @@ describe('oakProgressColor', () => {
 		expect(oakProgressColor(50.1)).toBe('#eab308');
 		expect(oakProgressColor(99.9)).toBe('#eab308');
 		expect(oakProgressColor(100)).toBe('#10b981');
+	});
+});
+
+describe('serebiiPokedexUrl', () => {
+	it('links to the matching generation Pokédex with padded dex numbers', () => {
+		expect(serebiiPokedexUrl(164, 2)).toBe('https://www.serebii.net/pokedex-gs/164.shtml');
+		expect(serebiiPokedexUrl(1, 1)).toBe('https://www.serebii.net/pokedex/001.shtml');
+		expect(serebiiPokedexUrl(25, 5)).toBe('https://www.serebii.net/pokedex-bw/025.shtml');
+		expect(serebiiPokedexUrl(1008, 9)).toBe('https://www.serebii.net/pokedex-sv/1008.shtml');
+	});
+
+	it('returns null for custom entries and unknown generations', () => {
+		expect(serebiiPokedexUrl(0, 2)).toBeNull();
+		expect(serebiiPokedexUrl(-1, 2)).toBeNull();
+		expect(serebiiPokedexUrl(25, 0)).toBeNull();
+		expect(serebiiPokedexUrl(25, 99)).toBeNull();
 	});
 });
 

@@ -142,3 +142,23 @@ export function sortGamesByLabel(games: Game[]): Game[] {
 		);
 	});
 }
+
+/** Serebii Pokédex path for each generation's primary game pair. */
+const SEREBII_PATHS: Record<number, string> = {
+	1: 'pokedex',
+	2: 'pokedex-gs',
+	3: 'pokedex-rs',
+	4: 'pokedex-dp',
+	5: 'pokedex-bw',
+	6: 'pokedex-xy',
+	7: 'pokedex-sm',
+	8: 'pokedex-swsh',
+	9: 'pokedex-sv'
+};
+
+/** Generation-specific Serebii Pokédex page, or null for custom/unknown entries. */
+export function serebiiPokedexUrl(dex: number, generationNumber: number): string | null {
+	const path = SEREBII_PATHS[generationNumber];
+	if (!path || !Number.isFinite(dex) || dex <= 0) return null;
+	return `https://www.serebii.net/${path}/${String(Math.round(dex)).padStart(3, '0')}.shtml`;
+}

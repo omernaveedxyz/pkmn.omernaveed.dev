@@ -229,16 +229,16 @@
 				{/if}
 
 				<p class="mt-3 text-[11px] text-slate-500 dark:text-slate-400">
-					Click a Pokémon to toggle caught. Use the arrow on a tile to flag it as waiting to evolve.
-					New entries start as <span class="font-semibold">Any game</span> — in edit mode, open the tile
-					badge to choose every game it can be caught in, or select tiles in a section and add a game in
-					bulk.
+					Click a Pokémon to toggle caught. Use the arrow on a tile to flag it as waiting to evolve,
+					or the link icon to open its generation-specific Serebii Pokédex page. New entries start as
+					<span class="font-semibold">Any game</span> — in edit mode, open the tile badge to choose
+					every game it can be caught in, or select tiles in a section and add a game in bulk.
 				</p>
 			</div>
 
 			<div class="space-y-3">
 				{#each oak.sections as section (section.id)}
-					<OakSectionCard {section} genId={generation.id} {games} {accent} />
+					<OakSectionCard {section} genId={generation.id} {games} {accent} generationNumber={generation.number} />
 				{/each}
 
 				{#if oak.sections.length === 0}
