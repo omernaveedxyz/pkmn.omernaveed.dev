@@ -179,7 +179,13 @@ class SyncStore {
 					}
 				]
 			};
-			const created = await createGroup(groupId, manifest);
+			const rawDoc = tracker.docBinary();
+			const encryptedDoc = await encryptBinary(groupKey, rawDoc);
+			const created = await createGroup(groupId, manifest, {
+				version: 1,
+				iv: toBase64(encryptedDoc.subarray(0, 12)),
+				ciphertext: toBase64(encryptedDoc.subarray(12))
+			});
 			const config: SyncConfig = {
 				groupId,
 				deviceId,
@@ -193,14 +199,13 @@ class SyncStore {
 			await saveSyncConfig(config);
 			this.config = config;
 			this.manifest = created;
+			this.docVersion = 1;
+			this.lastPushedHash = await sha256Base64Url(rawDoc);
 			generatedCode = { code, expiresAt: codeExpiresAt };
 			this.startBackground();
 		});
-		// Publish the encrypted document before exposing the pairing link.
-		await this.syncNow();
-		if (this.status === 'error') {
-			throw new Error(this.error ?? 'Could not publish the sync document.');
-		}
+		// The initial encrypted document is part of the group creation request, so
+		// the pairing link is safe to show as soon as creation succeeds.
 		this.pairingCode = generatedCode;
 		toast.push('Sync enabled. Pair another device from Settings.', 'success', 8000);
 	}

@@ -202,8 +202,15 @@ export async function onRequest(context) {
 			if (await getManifest(env, body.groupId)) return fail('Sync group already exists.', 409);
 			manifest.version = 1;
 			manifest.createdAt = new Date().toISOString();
+			if (body.doc) {
+				if (typeof body.doc.iv !== 'string' || typeof body.doc.ciphertext !== 'string') {
+					return fail('Invalid initial document.');
+				}
+				manifest.doc = { version: 1, iv: body.doc.iv, ciphertext: body.doc.ciphertext };
+			}
 			await putManifest(env, manifest);
-			return json({ ok: true, manifest });
+			const { doc: _doc, ...publicManifest } = manifest;
+			return json({ ok: true, manifest: publicManifest });
 		}
 
 		if (route === 'join' && context.request.method === 'POST') {

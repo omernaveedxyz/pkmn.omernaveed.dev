@@ -97,9 +97,10 @@ export function syncPath(route: string, params: Record<string, string> = {}): st
 
 export async function createGroup(
 	groupId: string,
-	manifest: SyncManifest
+	manifest: SyncManifest,
+	doc?: { version: number; iv: string; ciphertext: string }
 ): Promise<SyncManifest> {
-	const data = (await unsignedJson(syncPath('create'), { groupId, manifest })) as {
+	const data = (await unsignedJson(syncPath('create'), { groupId, manifest, doc })) as {
 		manifest: SyncManifest;
 	};
 	return data.manifest;
