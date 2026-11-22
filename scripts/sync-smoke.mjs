@@ -1,7 +1,7 @@
 /**
  * Two-device sync smoke test.
  *
- * By default it runs `wrangler pages dev` with a local KV namespace, then
+ * By default it runs the sync Worker and `wrangler pages dev` locally, then
  * drives two isolated browser contexts through setup, pairing, approval,
  * document/image sync, pairing-code rotation, and device removal.
  *
@@ -16,34 +16,140 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { chromium } from 'playwright';
 
 const PORT = 4195;
+const SYNC_PORT = 8787;
 const REMOTE = process.env.SYNC_BASE_URL?.replace(/\/$/, '');
 const BASE = REMOTE ?? `http://localhost:${PORT}`;
+const SYNC_ORIGIN = `http://127.0.0.1:${SYNC_PORT}`;
 
 if (!REMOTE && !existsSync('build/index.html')) {
 	console.error('build/ is missing — run `pnpm build` first.');
 	process.exit(1);
 }
 
+const syncWorker = REMOTE
+	? null
+	: spawn(
+			'npx',
+			[
+				'--yes',
+				'wrangler@4.161.0',
+				'dev',
+				'--config',
+				'sync-worker/wrangler.toml',
+				'--ip',
+				'127.0.0.1',
+				'--port',
+				String(SYNC_PORT)
+			],
+			{ stdio: 'ignore' }
+		);
+
 const server = REMOTE
 	? null
 	: spawn(
 			'npx',
-			['--yes', 'wrangler@4.161.0', 'pages', 'dev', 'build', '--port', String(PORT)],
+			[
+				'--yes',
+				'wrangler@4.161.0',
+				'pages',
+				'dev',
+				'build',
+				'--port',
+				String(PORT),
+				'--binding',
+				`SYNC_ORIGIN=${SYNC_ORIGIN}`
+			],
 			{ stdio: 'ignore' }
 		);
 
 if (!REMOTE) {
+	for (let attempt = 0; attempt < 120; attempt += 1) {
+		try {
+			if ((await fetch(SYNC_ORIGIN)).ok) break;
+		} catch {
+			/* wait for the sync worker */
+		}
+		await sleep(250);
+	}
 	for (let attempt = 0; attempt < 80; attempt += 1) {
 		try {
 			if ((await fetch(BASE)).ok) break;
 		} catch {
-			/* wait for wrangler */
+			/* wait for wrangler pages */
 		}
 		await sleep(250);
 	}
 }
 
+const encoder = new TextEncoder();
+
+/** @param {Uint8Array | ArrayBuffer} bytes */
+function toBase64Url(bytes) {
+	const view = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+	let binary = '';
+	for (let offset = 0; offset < view.length; offset += 0x8000) {
+		binary += String.fromCharCode(...view.subarray(offset, offset + 0x8000));
+	}
+	return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+/** @param {Uint8Array} bytes */
+async function sha256Base64Url(bytes) {
+	const view = new Uint8Array(bytes);
+	return toBase64Url(await crypto.subtle.digest('SHA-256', view.buffer));
+}
+
+/**
+ * Removes the test group from the Durable Object so repeated runs do not leave
+ * data (or consume quota) behind.
+ * @param {import('playwright').Page} page
+ */
+async function deleteTestGroup(page) {
+	if (!REMOTE) return true;
+	const config = await page.evaluate(
+		() =>
+			new Promise((resolve, reject) => {
+				const request = indexedDB.open('pkmn-tracker-sync', 1);
+				request.onerror = () => reject(request.error);
+				request.onsuccess = () => {
+					const database = request.result;
+					const get = database.transaction('state', 'readonly').objectStore('state').get('config');
+					get.onsuccess = () => resolve(get.result ?? null);
+					get.onerror = () => reject(get.error);
+				};
+			})
+	);
+	if (!config?.groupId || !config?.deviceId || !config?.signingPrivateKey) return false;
+
+	const timestamp = new Date().toISOString();
+	const path = `/sync/delete-group?groupId=${encodeURIComponent(config.groupId)}`;
+	const bodyHash = await sha256Base64Url(new Uint8Array());
+	const material = encoder.encode(`POST\n${path}\n${timestamp}\n${bodyHash}`);
+	const key = await crypto.subtle.importKey(
+		'jwk',
+		config.signingPrivateKey,
+		{ name: 'ECDSA', namedCurve: 'P-256' },
+		false,
+		['sign']
+	);
+	const signature = toBase64Url(
+		await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key, new Uint8Array(material).buffer)
+	);
+	const response = await fetch(`${BASE}${path}`, {
+		method: 'POST',
+		headers: {
+			'x-sync-device': config.deviceId,
+			'x-sync-timestamp': timestamp,
+			'x-sync-signature': signature
+		}
+	});
+	return response.ok;
+}
+
 const browser = await chromium.launch();
+/** @type {import('playwright').Page | undefined} */
+let pageA;
+let cleanedUp = !REMOTE;
 /** @type {string[]} */
 const errors = [];
 /** @param {import('playwright').Page} page @param {string} label */
@@ -73,7 +179,7 @@ try {
 		isMobile: true,
 		hasTouch: true
 	});
-	const pageA = await a.newPage();
+	pageA = await a.newPage();
 	const pageB = await b.newPage();
 	watch(pageA, 'A');
 	watch(pageB, 'B');
@@ -216,12 +322,30 @@ try {
 	}
 	console.log('  ✓ removed device can no longer sync');
 
+	if (REMOTE) {
+		cleanedUp = await deleteTestGroup(pageA).catch((error) => {
+			console.error('  ! test group cleanup failed', error);
+			return false;
+		});
+		if (!cleanedUp) throw new Error('could not delete the test sync group');
+		console.log('  ✓ test sync group deleted');
+	}
+
 	if (errors.length) throw new Error(`Console errors:\n${errors.join('\n')}`);
 	console.log('\nSync smoke test passed.\n');
 } catch (error) {
 	console.error(`\nSync smoke test failed: ${error instanceof Error ? error.message : String(error)}\n`);
 	process.exitCode = 1;
 } finally {
+	if (REMOTE && pageA && !cleanedUp) {
+		try {
+			cleanedUp = await deleteTestGroup(pageA);
+			if (cleanedUp) console.log('  ✓ test sync group deleted during cleanup');
+		} catch {
+			/* best effort */
+		}
+	}
 	await browser.close();
 	server?.kill('SIGTERM');
+	syncWorker?.kill('SIGTERM');
 }

@@ -34,6 +34,7 @@ pnpm dev             # http://localhost:5173
 | `pnpm test` | Unit tests (Vitest) |
 | `pnpm smoke` | End-to-end smoke test (Playwright + preview build) |
 | `pnpm smoke:sync` | Two-device sync smoke test (needs `pnpm build`; set `SYNC_BASE_URL` for a deployed instance) |
+| `pnpm smoke:migration` | Local KV → Durable Object migration test (temporary, remove after migration) |
 | `pnpm deploy:sync-worker` | Deploy the realtime Durable Object Worker |
 | `pnpm import:notes` | Parse `sample/` Apple Notes exports into `data-backup/gen1.json` |
 
@@ -64,8 +65,9 @@ offline, and the cloud only stores encrypted data.
 - **CRDT:** tracker state is an Automerge document stored in IndexedDB, so concurrent offline edits
   from multiple devices merge instead of overwriting each other. The document lives in a Web
   Worker, keeping reconciliation and encoding off the interface thread.
-- **Realtime delivery:** a SQLite-backed Durable Object keeps a WebSocket open per device and fans
-  out encrypted document updates immediately. KV remains the durable store and polling fallback.
+- **Realtime delivery:** each sync group is a SQLite-backed Durable Object. It stores the encrypted
+  manifest, document and images, keeps a WebSocket open per device, and fans out encrypted updates
+  immediately. Polling every 30 seconds remains as a fallback when a socket drops.
 - **End-to-end encryption:** the tracker document and each memory image are encrypted with a
   shared AES-GCM group key. The group key is wrapped separately for each approved device using
   ECDH, and never leaves the paired devices.
@@ -83,18 +85,22 @@ offline, and the cloud only stores encrypted data.
 
 ### Sync infrastructure
 
-- `functions/sync/[[path]].js` — serverless sync API and WebSocket proxy (Pages Function)
-- `sync-worker/` — Durable Object Worker for realtime fan-out and encrypted-doc caching
-- `wrangler.toml` — `SYNC_KV` and `SYNC_ROOMS` bindings
+- `functions/sync/[[path]].js` — same-origin proxy to the group's Durable Object (Pages Function)
+- `sync-worker/` — sync API, SQLite storage and realtime fan-out (Durable Object Worker)
+- `wrangler.toml` — `SYNC_ROOMS` binding (Pages has no KV binding)
 - `src/lib/sync/` — Automerge document bridge and worker, crypto, API client, sync manager, local state
 - `src/lib/components/SyncSettings.svelte` — pairing/approval/device UI
 
 Deploy the Worker before Pages (`pnpm deploy:sync-worker`, or the CI workflow does both). The
-realtime Worker runs on Cloudflare's Durable Objects free tier.
+realtime Worker runs on Cloudflare's Durable Objects free tier, whose daily allowances (100,000
+requests, 100,000 SQLite rows written, 5 GB storage) are far above what a personal tracker uses.
+The API stores only encrypted documents and images plus device public keys and pairing metadata.
 
-The sync API requires a Workers KV namespace bound as `SYNC_KV`. It stores only encrypted documents
-and image blobs, device public keys, and the current pairing-code hash. For local end-to-end testing
-run `pnpm build && pnpm smoke:sync`.
+For local end-to-end testing run `pnpm build && pnpm smoke:sync`; it starts the sync Worker and
+Pages dev server, then cleans up its test group through the signed `delete-group` route. Existing
+groups written to the old KV store are copied into their Durable Object on first access; the
+Worker keeps a temporary read-only `SYNC_KV` binding for that migration. Once every group has been
+opened, remove the binding and the `pnpm smoke:migration` script.
 
 ### Pages
 

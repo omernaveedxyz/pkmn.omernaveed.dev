@@ -2,6 +2,12 @@ name = "pkmn-tracker-sync"
 main = "src/index.js"
 compatibility_date = "2026-11-17"
 
+# Read-only migration source for groups written by the old KV-backed API.
+# Remove after all existing groups have been opened once.
+[[kv_namespaces]]
+binding = "SYNC_KV"
+id = "39c2e8a4b3b441d0aa4781b910a5a77e"
+
 [[durable_objects.bindings]]
 name = "SYNC_ROOMS"
 class_name = "SyncRoom"

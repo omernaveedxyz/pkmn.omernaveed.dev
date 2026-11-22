@@ -19,6 +19,7 @@
 		"test:watch": "vitest",
 		"smoke": "node scripts/smoke.mjs",
 		"smoke:sync": "node scripts/sync-smoke.mjs",
+		"smoke:migration": "node scripts/sync-migration-smoke.mjs",
 		"deploy:sync-worker": "wrangler deploy --config sync-worker/wrangler.toml",
 		"import:notes": "tsx scripts/import-notes.ts",
 		"deploy": "pnpm build && wrangler pages deploy build --project-name pkmn-omernaveed-dev --branch main"

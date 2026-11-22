@@ -76,7 +76,8 @@ export function loadSyncConfig(): Promise<SyncConfig | null> {
 }
 
 export function saveSyncConfig(config: SyncConfig): Promise<void> {
-	return setValue('config', config);
+	// Config values can be Svelte state proxies, which IndexedDB cannot clone.
+	return setValue('config', JSON.parse(JSON.stringify(config)) as SyncConfig);
 }
 
 export function clearSyncConfig(): Promise<void> {

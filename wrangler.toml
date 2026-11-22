@@ -2,10 +2,6 @@ name = "pkmn-omernaveed-dev"
 compatibility_date = "2026-11-17"
 pages_build_output_dir = "build"
 
-[[kv_namespaces]]
-binding = "SYNC_KV"
-id = "39c2e8a4b3b441d0aa4781b910a5a77e"
-
 [[durable_objects.bindings]]
 name = "SYNC_ROOMS"
 class_name = "SyncRoom"
