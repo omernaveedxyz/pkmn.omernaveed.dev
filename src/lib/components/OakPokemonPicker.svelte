@@ -138,7 +138,7 @@
 		<label class={labelClass} for="oak-paste">Names or dex numbers — one per line or comma-separated</label>
 		<textarea
 			id="oak-paste"
-			class="{input} mt-1 min-h-40 font-mono text-[13px]"
+			class="{input} mt-1 min-h-40 font-mono text-base sm:text-[13px]"
 			bind:value={pasteText}
 			placeholder={'Bulbasaur, Charmander, Squirtle\nPikachu\n25'}
 		></textarea>

@@ -917,6 +917,42 @@ try {
 	if (!dark) throw new Error('dark mode did not apply');
 	remember('dark mode toggles');
 
+	console.log('\nmobile layout');
+	const mobilePage = await context.newPage();
+	await mobilePage.setViewportSize({ width: 320, height: 800 });
+	await mobilePage.goto(BASE);
+	await mobilePage.getByRole('heading', { name: 'Your journey' }).waitFor();
+	const viewportMeta = await mobilePage.locator('meta[name="viewport"]').getAttribute('content');
+	if (!viewportMeta?.includes('width=device-width')) {
+		throw new Error('viewport meta is not device-width');
+	}
+	remember('mobile viewport uses the device width');
+
+	const mobileIds = await mobilePage.evaluate(() => {
+		const data = JSON.parse(localStorage.getItem('pkmn-tracker-data') ?? 'null');
+		const generation = data?.generations?.[0];
+		return { gen: generation?.id, game: generation?.games?.[0]?.id };
+	});
+	const mobileRoutes = [
+		'/',
+		`/gen/${mobileIds.gen}`,
+		`/gen/${mobileIds.gen}/${mobileIds.game}`,
+		`/gen/${mobileIds.gen}/oak`,
+		`/gen/${mobileIds.gen}/oak?tab=unown`,
+		'/changelog',
+		'/about'
+	];
+	for (const route of mobileRoutes) {
+		await mobilePage.goto(BASE + route);
+		await mobilePage.waitForTimeout(250);
+		const overflow = await mobilePage.evaluate(
+			() => document.documentElement.scrollWidth > document.documentElement.clientWidth
+		);
+		if (overflow) throw new Error(`horizontal overflow at ${route}`);
+	}
+	await mobilePage.close();
+	remember('mobile pages have no horizontal overflow at 320px');
+
 	if (jsErrors.length) {
 		throw new Error(`JavaScript errors during the run:\n${jsErrors.join('\n')}`);
 	}

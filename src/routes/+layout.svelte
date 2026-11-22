@@ -60,8 +60,8 @@
 	<header
 		class="sticky top-0 z-40 border-b border-slate-200/80 bg-slate-50/80 backdrop-blur-md dark:border-slate-800/80 dark:bg-slate-950/80"
 	>
-		<div class="mx-auto flex h-16 w-full max-w-6xl items-center gap-3 px-4 sm:gap-6">
-			<a href="/" class="group flex items-center gap-3">
+		<div class="mx-auto flex h-16 w-full max-w-6xl items-center gap-2 px-3 sm:gap-6 sm:px-4">
+			<a href="/" class="group flex items-center gap-2 sm:gap-3" aria-label="100% Pokémon home">
 				<svg viewBox="0 0 100 100" class="size-8 shrink-0 drop-shadow-sm" aria-hidden="true">
 					<circle cx="50" cy="50" r="45" fill="#f1f5f9" stroke="#0f172a" stroke-width="7" />
 					<path d="M5 50a45 45 0 0 1 90 0Z" fill="#ef4444" />
@@ -69,8 +69,10 @@
 					<circle cx="50" cy="50" r="15" fill="#f8fafc" stroke="#0f172a" stroke-width="7" />
 					<circle cx="50" cy="50" r="6" fill="#f8fafc" stroke="#0f172a" stroke-width="3" />
 				</svg>
-				<span class="flex flex-col leading-tight">
-					<span class="text-sm font-extrabold tracking-tight whitespace-nowrap sm:text-base">100% Pokémon</span>
+				<span class="hidden flex-col leading-tight min-[360px]:flex">
+					<span class="text-sm font-extrabold tracking-tight whitespace-nowrap sm:text-base"
+						><span class="hidden sm:inline">100% </span>Pokémon</span
+					>
 					<span
 						class="hidden text-[10px] font-semibold tracking-[0.18em] text-slate-500 uppercase sm:block dark:text-slate-400"
 						>Completionism Tracker</span
@@ -82,7 +84,8 @@
 				{#each nav as item (item.href)}
 					<a
 						href={item.href}
-						class="flex items-center gap-2 rounded-lg px-2.5 py-2 text-sm font-medium transition-colors sm:px-3 {isActive(
+						aria-label={item.label}
+						class="flex items-center gap-2 rounded-lg px-2 py-2 text-sm font-medium transition-colors sm:px-3 {isActive(
 							item.href
 						)
 							? 'bg-slate-200/80 text-slate-900 dark:bg-slate-800 dark:text-white'
@@ -94,7 +97,9 @@
 				{/each}
 			</nav>
 
-			<div class="ml-1 flex items-center gap-1 border-l border-slate-200 pl-2 dark:border-slate-800">
+			<div
+				class="ml-1 flex items-center gap-0.5 border-l border-slate-200 pl-1.5 sm:gap-1 sm:pl-2 dark:border-slate-800"
+			>
 				<button
 					type="button"
 					onclick={() => ui.toggleEdit()}
@@ -102,6 +107,7 @@
 						? 'bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300'
 						: 'text-slate-600 hover:bg-slate-200/60 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800/60 dark:hover:text-white'}"
 					aria-pressed={ui.editMode}
+					aria-label={ui.editMode ? 'Editing' : 'Edit'}
 					title={ui.editMode ? 'Exit edit mode' : 'Enter edit mode'}
 				>
 					<PencilLine class="size-4" />
@@ -140,7 +146,7 @@
 		{/if}
 	</header>
 
-	<main class="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:py-10">
+	<main class="mx-auto w-full max-w-6xl flex-1 px-3 py-6 sm:px-4 sm:py-10">
 		{@render children()}
 	</main>
 

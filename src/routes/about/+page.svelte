@@ -51,7 +51,7 @@
 			</label>
 			<textarea
 				id="rules-editor"
-				class="{input} mt-2 min-h-96 font-mono text-[13px] leading-relaxed"
+				class="{input} mt-2 min-h-96 font-mono text-base leading-relaxed sm:text-[13px]"
 				bind:value={draft}
 				placeholder={'# Defining the challenge\n\nWhat does 100% mean for you?\n\n## Game scope\n- …\n\n## Cheats and glitches\n- …'}
 			></textarea>
