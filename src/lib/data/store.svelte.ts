@@ -178,8 +178,17 @@ class TrackerStore {
 	/** Merge remote CRDT bytes (cloud or another tab) into local state. */
 	mergeDoc(bytes: Uint8Array, broadcast = true): void {
 		const merged = mergeTrackerDocs(this.doc, decodeTrackerDoc(bytes));
-		const next = trackerData(merged);
-		this.doc = merged;
+		this.setDoc(merged, broadcast);
+	}
+
+	/** Adopt a remote CRDT document wholesale (first sync on a paired device). */
+	replaceDoc(bytes: Uint8Array, broadcast = true): void {
+		this.setDoc(decodeTrackerDoc(bytes), broadcast);
+	}
+
+	private setDoc(doc: TrackerDoc, broadcast: boolean): void {
+		const next = trackerData(doc);
+		this.doc = doc;
 		this.data = next;
 		this.docUpdatedAt = Date.now();
 		try {

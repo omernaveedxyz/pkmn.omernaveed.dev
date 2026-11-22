@@ -35,6 +35,8 @@ export interface SyncConfig {
 	signingPublicKey: JsonWebKey;
 	wrappingPrivateKey: JsonWebKey;
 	wrappingPublicKey: JsonWebKey;
+	/** A newly paired device adopts the first remote doc instead of merging roots. */
+	initialSync?: boolean;
 }
 
 export interface SyncImageManifest {

@@ -56,9 +56,6 @@ async function sha256Base64Url(bytes) {
 function manifestKey(groupId) {
 	return `manifest:${groupId}`;
 }
-function docKey(groupId) {
-	return `doc:${groupId}`;
-}
 function imagesKey(groupId) {
 	return `images:${groupId}`;
 }
@@ -100,13 +97,14 @@ async function touchSeen(env, groupId, deviceId) {
 }
 
 async function manifestWithSeen(env, manifest) {
+	const { doc: _doc, ...publicManifest } = manifest;
 	const devices = await Promise.all(
-		manifest.devices.map(async (device) => {
-			const seen = await env.SYNC_KV.get(seenKey(manifest.groupId, device.id));
+		publicManifest.devices.map(async (device) => {
+			const seen = await env.SYNC_KV.get(seenKey(publicManifest.groupId, device.id));
 			return seen ? { ...device, lastSeenAt: new Date(Number(seen)).toISOString() } : device;
 		})
 	);
-	return { ...manifest, devices };
+	return { ...publicManifest, devices };
 }
 
 /**
@@ -308,13 +306,7 @@ export async function onRequest(context) {
 			const verified = await verifyRequest(context, manifest, ['approved']);
 			if (verified.response) return verified.response;
 			await touchSeen(env, groupId, verified.device.id);
-			const raw = await env.SYNC_KV.get(docKey(groupId));
-			if (!raw) return json({ doc: null });
-			try {
-				return json({ doc: JSON.parse(raw) });
-			} catch {
-				return fail('Stored sync document is corrupt.', 500);
-			}
+			return json({ doc: manifest.doc ?? null });
 		}
 
 		if (route === 'doc' && context.request.method === 'PUT') {
@@ -330,23 +322,13 @@ export async function onRequest(context) {
 			) {
 				return fail('Invalid document upload.');
 			}
-			const raw = await env.SYNC_KV.get(docKey(groupId));
-			let currentVersion = 0;
-			if (raw) {
-				try {
-					currentVersion = Number(JSON.parse(raw).version) || 0;
-				} catch {
-					currentVersion = 0;
-				}
-			}
+			const currentVersion = Number(manifest.doc?.version) || 0;
 			if (body.baseVersion !== currentVersion) {
 				return json({ error: 'Document changed; merge and retry.', version: currentVersion }, 409);
 			}
 			const version = currentVersion + 1;
-			await env.SYNC_KV.put(
-				docKey(groupId),
-				JSON.stringify({ version, iv: body.iv, ciphertext: body.ciphertext })
-			);
+			manifest.doc = { version, iv: body.iv, ciphertext: body.ciphertext };
+			await putManifest(env, manifest);
 			await touchSeen(env, groupId, verified.device.id);
 			return json({ ok: true, version });
 		}

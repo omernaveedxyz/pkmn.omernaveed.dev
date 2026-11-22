@@ -33,7 +33,7 @@ pnpm dev             # http://localhost:5173
 | `pnpm check` | Svelte + TypeScript diagnostics |
 | `pnpm test` | Unit tests (Vitest) |
 | `pnpm smoke` | End-to-end smoke test (Playwright + preview build) |
-| `pnpm smoke:sync` | Two-device sync smoke test (needs `pnpm build`) |
+| `pnpm smoke:sync` | Two-device sync smoke test (needs `pnpm build`; set `SYNC_BASE_URL` for a deployed instance) |
 | `pnpm import:notes` | Parse `sample/` Apple Notes exports into `data-backup/gen1.json` |
 
 ## How data works

@@ -304,7 +304,8 @@ class SyncStore {
 				signingPrivateKey: pending.signingPrivateKey,
 				signingPublicKey: pending.signingPublicKey,
 				wrappingPrivateKey: pending.wrappingPrivateKey,
-				wrappingPublicKey: pending.wrappingPublicKey
+				wrappingPublicKey: pending.wrappingPublicKey,
+				initialSync: true
 			};
 			if (pending.replaceLocal) await tracker.resetAll();
 			await saveSyncConfig(config);
@@ -413,7 +414,13 @@ class SyncStore {
 						...fromBase64(remote.ciphertext)
 					]);
 					const bytes = await decryptBinary(this.config.groupKey, combined);
-					tracker.mergeDoc(bytes, true);
+					if (this.config.initialSync) {
+						tracker.replaceDoc(bytes, true);
+						this.config = { ...this.config, initialSync: false };
+						await saveSyncConfig(this.config);
+					} else {
+						tracker.mergeDoc(bytes, true);
+					}
 					this.docVersion = remote.version;
 				}
 			}

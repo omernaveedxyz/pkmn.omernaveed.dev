@@ -1,11 +1,14 @@
 /**
  * Two-device sync smoke test.
  *
- * Runs `wrangler pages dev` with a local KV namespace, then drives two isolated
- * browser contexts through setup, pairing, approval, document/image sync,
- * pairing-code rotation, and device removal.
+ * By default it runs `wrangler pages dev` with a local KV namespace, then
+ * drives two isolated browser contexts through setup, pairing, approval,
+ * document/image sync, pairing-code rotation, and device removal.
+ *
+ * Set SYNC_BASE_URL to exercise a deployed instance instead.
  *
  *   pnpm build && pnpm smoke:sync
+ *   SYNC_BASE_URL=https://pkmn.omernaveed.dev node scripts/sync-smoke.mjs
  */
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
@@ -13,26 +16,31 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { chromium } from 'playwright';
 
 const PORT = 4195;
-const BASE = `http://localhost:${PORT}`;
+const REMOTE = process.env.SYNC_BASE_URL?.replace(/\/$/, '');
+const BASE = REMOTE ?? `http://localhost:${PORT}`;
 
-if (!existsSync('build/index.html')) {
+if (!REMOTE && !existsSync('build/index.html')) {
 	console.error('build/ is missing — run `pnpm build` first.');
 	process.exit(1);
 }
 
-const server = spawn(
-	'npx',
-	['--yes', 'wrangler@4.161.0', 'pages', 'dev', 'build', '--port', String(PORT)],
-	{ stdio: 'ignore' }
-);
+const server = REMOTE
+	? null
+	: spawn(
+			'npx',
+			['--yes', 'wrangler@4.161.0', 'pages', 'dev', 'build', '--port', String(PORT)],
+			{ stdio: 'ignore' }
+		);
 
-for (let attempt = 0; attempt < 80; attempt += 1) {
-	try {
-		if ((await fetch(BASE)).ok) break;
-	} catch {
-		/* wait for wrangler */
+if (!REMOTE) {
+	for (let attempt = 0; attempt < 80; attempt += 1) {
+		try {
+			if ((await fetch(BASE)).ok) break;
+		} catch {
+			/* wait for wrangler */
+		}
+		await sleep(250);
 	}
-	await sleep(250);
 }
 
 const browser = await chromium.launch();
@@ -179,5 +187,5 @@ try {
 	process.exitCode = 1;
 } finally {
 	await browser.close();
-	server.kill('SIGTERM');
+	server?.kill('SIGTERM');
 }
