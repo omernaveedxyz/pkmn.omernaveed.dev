@@ -64,6 +64,7 @@ class TrackerStore {
 	init(): void {
 		if (this.loaded) return;
 		this.loaded = true;
+		this.listenForCrossTabChanges();
 		try {
 			const raw = localStorage.getItem(STORAGE_KEY);
 			if (raw) this.data = normalizeAppData(JSON.parse(raw));
@@ -80,6 +81,41 @@ class TrackerStore {
 			console.error('Could not load saved tracker data', error);
 		}
 	}
+
+	/** Keeps every open tab in sync when another tab saves or clears data. */
+	private listenForCrossTabChanges(): void {
+		if (typeof window === 'undefined') return;
+		window.addEventListener('storage', this.handleStorageChange);
+	}
+
+	private handleStorageChange = (event: StorageEvent): void => {
+		if (!this.loaded) return;
+		if (event.storageArea && event.storageArea !== window.localStorage) return;
+
+		if (event.key === STORAGE_KEY) {
+			if (event.newValue === null) {
+				this.data = emptyData();
+				return;
+			}
+			try {
+				this.data = normalizeAppData(JSON.parse(event.newValue));
+			} catch (error) {
+				console.error('Could not sync tracker data from another tab', error);
+			}
+			return;
+		}
+
+		if (event.key === LAST_EXPORT_KEY) {
+			this.lastExportedAt = event.newValue;
+			return;
+		}
+
+		// storage.clear() clears every key in another tab.
+		if (event.key === null) {
+			this.data = emptyData();
+			this.lastExportedAt = null;
+		}
+	};
 
 	private save(): void {
 		try {

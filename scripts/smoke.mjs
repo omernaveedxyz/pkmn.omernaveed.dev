@@ -195,6 +195,34 @@ try {
 	});
 	remember('cross-level drops are ignored');
 
+	console.log('\ncross-tab sync');
+	const page2 = await context.newPage();
+	await page2.goto(page.url());
+	const syncRow1 = page.locator('[data-checklist-row]').filter({ hasText: 'Optional side quest' }).first();
+	const syncRow2 = page2.locator('[data-checklist-row]').filter({ hasText: 'Optional side quest' }).first();
+	await syncRow2.getByText('deferred').waitFor();
+	await syncRow1.getByTitle('Mark as not deferred').click();
+	await syncRow2.getByText('deferred').waitFor({ state: 'detached' });
+	await syncRow1.getByTitle('Mark as deferred (intentionally skipped)').click();
+	await syncRow2.getByText('deferred').waitFor();
+	remember('checklist changes sync across open tabs');
+
+	const themeBefore = await page2.evaluate(() =>
+		document.documentElement.classList.contains('dark')
+	);
+	await page.getByRole('button', { name: /Switch to (dark|light) theme/ }).click();
+	await page2.waitForFunction(
+		(expected) => document.documentElement.classList.contains('dark') === expected,
+		!themeBefore
+	);
+	await page.getByRole('button', { name: /Switch to (dark|light) theme/ }).click();
+	await page2.waitForFunction(
+		(expected) => document.documentElement.classList.contains('dark') === expected,
+		themeBefore
+	);
+	await page2.close();
+	remember('theme changes sync across open tabs');
+
 	console.log('\nchangelog editing + deferred state');
 	await page.goto(BASE);
 	await page.getByRole('link', { name: 'Example Generation' }).click();

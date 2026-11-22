@@ -19,6 +19,15 @@
 	onMount(() => {
 		tracker.init();
 		dark = document.documentElement.classList.contains('dark');
+
+		function onStorage(event: StorageEvent) {
+			if (event.key !== 'pkmn-theme') return;
+			dark = event.newValue === 'dark';
+			document.documentElement.classList.toggle('dark', dark);
+		}
+
+		window.addEventListener('storage', onStorage);
+		return () => window.removeEventListener('storage', onStorage);
 	});
 
 	function toggleTheme() {

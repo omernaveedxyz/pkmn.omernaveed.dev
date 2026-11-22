@@ -40,6 +40,9 @@ pnpm dev             # http://localhost:5173
 - A data-only JSON export is available for quick, small backups without images.
 - Importing a backup replaces the current browser's data (with a confirmation step); both zip and
   legacy JSON backups are supported.
+- **Open tabs stay in sync**: edits in one tab update every other open tab immediately through
+  `localStorage` storage events (last write wins), including tracker data, exports and theme changes.
+  No refresh is needed.
 - `schemaVersion` is stored with the data so future format migrations can be applied.
 
 ### Pages
