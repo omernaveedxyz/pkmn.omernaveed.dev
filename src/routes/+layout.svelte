@@ -5,39 +5,81 @@
 	import type { LayoutProps } from './$types';
 	import { page } from '$app/state';
 	import { onMount } from 'svelte';
-	import { BookOpen, History, LayoutDashboard, Moon, PencilLine, Settings, Sun } from '@lucide/svelte';
+	import {
+		BookOpen,
+		History,
+		LayoutDashboard,
+		Monitor,
+		Moon,
+		PencilLine,
+		Settings,
+		Sun
+	} from '@lucide/svelte';
 	import ConfirmHost from '#lib/components/ConfirmHost.svelte';
 	import SettingsModal from '#lib/components/SettingsModal.svelte';
 	import ToastHost from '#lib/components/ToastHost.svelte';
 	import { tracker } from '#lib/data/store.svelte';
 	import { ui } from '#lib/ui/state.svelte';
+	import {
+		nextThemeMode,
+		readThemeMode,
+		themeIsDark,
+		themeModeLabel,
+		themeStorageValue,
+		THEME_KEY,
+		type ThemeMode
+	} from '#lib/ui/theme';
 
 	let { children }: LayoutProps = $props();
 
-	let dark = $state(false);
+	let themeMode = $state<ThemeMode>('auto');
+	let systemDark = $state(false);
+	let dark = $derived(themeIsDark(themeMode, systemDark));
+	let themeLabel = $derived(themeModeLabel(themeMode));
+	let nextThemeLabel = $derived(themeModeLabel(nextThemeMode(themeMode)));
+
+	function applyTheme(mode: ThemeMode = themeMode, system = systemDark) {
+		document.documentElement.classList.toggle('dark', themeIsDark(mode, system));
+	}
 
 	onMount(() => {
 		tracker.init();
-		dark = document.documentElement.classList.contains('dark');
+		themeMode = readThemeMode(localStorage.getItem(THEME_KEY));
 
-		function onStorage(event: StorageEvent) {
-			if (event.key !== 'pkmn-theme') return;
-			dark = event.newValue === 'dark';
-			document.documentElement.classList.toggle('dark', dark);
+		const media = window.matchMedia('(prefers-color-scheme: dark)');
+		systemDark = media.matches;
+		applyTheme(themeMode, systemDark);
+
+		function onSystemThemeChange() {
+			systemDark = media.matches;
+			if (themeMode === 'auto') applyTheme('auto', media.matches);
 		}
 
+		function onStorage(event: StorageEvent) {
+			if (event.key !== THEME_KEY && event.key !== null) return;
+			themeMode = event.key === null ? 'auto' : readThemeMode(event.newValue);
+			applyTheme(themeMode, systemDark);
+		}
+
+		media.addEventListener('change', onSystemThemeChange);
 		window.addEventListener('storage', onStorage);
-		return () => window.removeEventListener('storage', onStorage);
+		return () => {
+			media.removeEventListener('change', onSystemThemeChange);
+			window.removeEventListener('storage', onStorage);
+		};
 	});
 
-	function toggleTheme() {
-		dark = !dark;
-		document.documentElement.classList.toggle('dark', dark);
+	function cycleTheme() {
+		const next = nextThemeMode(themeMode);
+		themeMode = next;
 		try {
-			localStorage.setItem('pkmn-theme', dark ? 'dark' : 'light');
+			const stored = themeStorageValue(next);
+			if (stored === null) localStorage.removeItem(THEME_KEY);
+			else localStorage.setItem(THEME_KEY, stored);
 		} catch {
 			/* ignore */
 		}
+		applyTheme(next, systemDark);
 	}
 
 	const nav = [
@@ -124,14 +166,17 @@
 				</button>
 				<button
 					type="button"
-					onclick={toggleTheme}
+					onclick={cycleTheme}
 					class="rounded-lg p-2 text-slate-600 transition-colors hover:bg-slate-200/60 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800/60 dark:hover:text-white"
-					aria-label={dark ? 'Switch to light theme' : 'Switch to dark theme'}
+					aria-label={`Theme: ${themeLabel}`}
+					title={`Theme: ${themeLabel} — switch to ${nextThemeLabel}`}
 				>
-					{#if dark}
-						<Sun class="size-4" />
-					{:else}
+					{#if themeMode === 'auto'}
+						<Monitor class="size-4" />
+					{:else if themeMode === 'dark'}
 						<Moon class="size-4" />
+					{:else}
+						<Sun class="size-4" />
 					{/if}
 				</button>
 			</div>

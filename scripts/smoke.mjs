@@ -62,7 +62,11 @@ const remember = (name) => {
 try {
 	if (isLocal) await waitForServer();
 	browser = await chromium.launch();
-	const context = await browser.newContext({ acceptDownloads: true, viewport: { width: 1280, height: 900 } });
+	const context = await browser.newContext({
+		acceptDownloads: true,
+		viewport: { width: 1280, height: 900 },
+		colorScheme: 'light'
+	});
 	const page = await context.newPage();
 
 	/** @type {string[]} */
@@ -207,19 +211,25 @@ try {
 	await syncRow2.getByText('deferred').waitFor();
 	remember('checklist changes sync across open tabs');
 
-	const themeBefore = await page2.evaluate(() =>
-		document.documentElement.classList.contains('dark')
-	);
-	await page.getByRole('button', { name: /Switch to (dark|light) theme/ }).click();
-	await page2.waitForFunction(
-		(expected) => document.documentElement.classList.contains('dark') === expected,
-		!themeBefore
-	);
-	await page.getByRole('button', { name: /Switch to (dark|light) theme/ }).click();
-	await page2.waitForFunction(
-		(expected) => document.documentElement.classList.contains('dark') === expected,
-		themeBefore
-	);
+	const syncThemeButton = page.getByRole('button', { name: /^Theme:/ });
+	for (let attempt = 0; attempt < 3; attempt += 1) {
+		if (((await syncThemeButton.getAttribute('aria-label')) ?? '').includes('Auto')) break;
+		await syncThemeButton.click();
+	}
+	if ((await page.evaluate(() => localStorage.getItem('pkmn-theme'))) !== null) {
+		throw new Error('auto theme should not be written to localStorage');
+	}
+	await syncThemeButton.click();
+	await syncThemeButton.click();
+	await page2.waitForFunction(() => document.documentElement.classList.contains('dark'));
+	if ((await page.evaluate(() => localStorage.getItem('pkmn-theme'))) !== 'dark') {
+		throw new Error('manual theme choice was not stored');
+	}
+	await syncThemeButton.click();
+	await page2.waitForFunction(() => !document.documentElement.classList.contains('dark'));
+	if ((await page.evaluate(() => localStorage.getItem('pkmn-theme'))) !== null) {
+		throw new Error('auto theme should remove the stored theme');
+	}
 	await page2.close();
 	remember('theme changes sync across open tabs');
 
@@ -912,10 +922,28 @@ try {
 	remember('unknown generation shows a friendly 404');
 
 	await page.goto(BASE);
-	await page.getByRole('button', { name: 'Switch to dark theme' }).click();
-	const dark = await page.evaluate(() => document.documentElement.classList.contains('dark'));
-	if (!dark) throw new Error('dark mode did not apply');
-	remember('dark mode toggles');
+	const themeButton = page.getByRole('button', { name: /^Theme:/ });
+	for (let attempt = 0; attempt < 3; attempt += 1) {
+		if (((await themeButton.getAttribute('aria-label')) ?? '').includes('Auto')) break;
+		await themeButton.click();
+	}
+	if ((await page.evaluate(() => localStorage.getItem('pkmn-theme'))) !== null) {
+		throw new Error('auto theme should not be stored');
+	}
+	await page.emulateMedia({ colorScheme: 'dark' });
+	await page.waitForFunction(() => document.documentElement.classList.contains('dark'));
+	await page.emulateMedia({ colorScheme: 'light' });
+	await page.waitForFunction(() => !document.documentElement.classList.contains('dark'));
+	await themeButton.click();
+	if ((await themeButton.getAttribute('aria-label')) !== 'Theme: Light') {
+		throw new Error('theme toggle did not move from auto to light');
+	}
+	await themeButton.click();
+	await page.waitForFunction(() => document.documentElement.classList.contains('dark'));
+	if ((await page.evaluate(() => localStorage.getItem('pkmn-theme'))) !== 'dark') {
+		throw new Error('explicit dark theme was not stored');
+	}
+	remember('theme follows system until explicitly set');
 
 	console.log('\nmobile layout');
 	const mobilePage = await context.newPage();

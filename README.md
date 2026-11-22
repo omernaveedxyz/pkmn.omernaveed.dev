@@ -43,6 +43,9 @@ pnpm dev             # http://localhost:5173
 - **Open tabs stay in sync**: edits in one tab update every other open tab immediately through
   `localStorage` storage events (last write wins), including tracker data, exports and theme changes.
   No refresh is needed.
+- **Theme defaults to your system preference**: the header theme button cycles through
+  **Auto → Light → Dark**. Auto keeps following the OS setting and is represented by the absence of
+  a stored value; only an explicit Light or Dark choice is saved.
 - `schemaVersion` is stored with the data so future format migrations can be applied.
 
 ### Pages
