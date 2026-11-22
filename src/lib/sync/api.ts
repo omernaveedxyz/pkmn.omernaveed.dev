@@ -117,6 +117,25 @@ export async function joinGroup(
 	await unsignedJson(syncPath('join'), { groupId, code, device });
 }
 
+export async function liveSocketUrl(config: SyncConfig): Promise<string> {
+	const timestamp = new Date().toISOString();
+	const params = new URLSearchParams({
+		device: config.deviceId,
+		groupId: config.groupId,
+		timestamp
+	});
+	const path = `${BASE}/live?${params.toString()}`;
+	const signature = await signRequest(
+		config.signingPrivateKey,
+		'GET',
+		path,
+		timestamp,
+		''
+	);
+	const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
+	return `${protocol}//${location.host}${path}&signature=${encodeURIComponent(signature)}`;
+}
+
 export async function fetchManifest(config: SyncConfig): Promise<SyncManifest> {
 	const response = await signedRequest(
 		config,

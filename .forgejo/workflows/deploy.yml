@@ -39,5 +39,8 @@ jobs:
       - name: Build
         run: pnpm build
 
+      - name: Deploy sync worker
+        run: pnpm exec wrangler deploy --config sync-worker/wrangler.toml
+
       - name: Deploy to Cloudflare Pages
         run: pnpm exec wrangler pages deploy build --project-name pkmn-omernaveed-dev --branch main --commit-hash "$GITHUB_SHA" --commit-message "$(git log -1 --pretty=%s)"

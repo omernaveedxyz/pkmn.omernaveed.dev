@@ -10,6 +10,7 @@ import {
 	fetchImages,
 	fetchManifest,
 	joinGroup,
+	liveSocketUrl,
 	pushDoc,
 	pushImage,
 	removeDevice as removeDeviceApi,
@@ -113,11 +114,15 @@ class SyncStore {
 	private lastPushedHash = '';
 	private backgroundStarted = false;
 	private localChangeTimer: ReturnType<typeof setTimeout> | null = null;
+	private fullSyncTimer: ReturnType<typeof setTimeout> | null = null;
 	private pollTimer: ReturnType<typeof setInterval> | null = null;
 	private unsubscribeDoc: (() => void) | null = null;
 	private pendingPairing: PendingPairing | null = null;
 	private pairingPoll: ReturnType<typeof setInterval> | null = null;
 	private notifiedPending = new Set<string>();
+	private liveSocket: WebSocket | null = null;
+	private liveReconnectTimer: ReturnType<typeof setTimeout> | null = null;
+	private liveRetry = 0;
 
 	devices = $derived<SyncDeviceView[]>(
 		(this.manifest?.devices ?? []).map((device) => ({
@@ -207,6 +212,7 @@ class SyncStore {
 		// The initial encrypted document is part of the group creation request, so
 		// the pairing link is safe to show as soon as creation succeeds.
 		this.pairingCode = generatedCode;
+		this.scheduleFullSync();
 		toast.push('Sync enabled. Pair another device from Settings.', 'success', 8000);
 	}
 
@@ -255,7 +261,7 @@ class SyncStore {
 
 		this.pairingPoll = setInterval(() => {
 			void this.checkPairingApproval();
-		}, 3000);
+		}, 150);
 		void this.checkPairingApproval();
 	}
 
@@ -412,24 +418,7 @@ class SyncStore {
 			this.notifyPendingDevices(manifest);
 
 			const remote = await fetchDoc(this.config);
-			if (remote) {
-				if (remote.version > this.docVersion) {
-					const combined = new Uint8Array([
-						...fromBase64(remote.iv),
-						...fromBase64(remote.ciphertext)
-					]);
-					const bytes = await decryptBinary(this.config.groupKey, combined);
-					if (this.config.initialSync) {
-						tracker.replaceDoc(bytes, true);
-						this.lastPushedHash = await sha256Base64Url(bytes);
-						this.config = { ...this.config, initialSync: false };
-						await saveSyncConfig(this.config);
-					} else {
-						tracker.mergeDoc(bytes, true);
-					}
-					this.docVersion = remote.version;
-				}
-			}
+			if (remote) await this.applyRemoteDoc(remote, true);
 
 			await this.pushDocument();
 
@@ -453,6 +442,24 @@ class SyncStore {
 		} finally {
 			this.busy = false;
 		}
+	}
+
+	private async applyRemoteDoc(remote: { version: number; iv: string; ciphertext: string }, broadcast = true): Promise<void> {
+		if (!this.config || remote.version <= this.docVersion) return;
+		const combined = new Uint8Array([
+			...fromBase64(remote.iv),
+			...fromBase64(remote.ciphertext)
+		]);
+		const bytes = await decryptBinary(this.config.groupKey, combined);
+		if (this.config.initialSync) {
+			tracker.replaceDoc(bytes, broadcast);
+			this.lastPushedHash = await sha256Base64Url(bytes);
+			this.config = { ...this.config, initialSync: false };
+			await saveSyncConfig(this.config);
+		} else {
+			tracker.mergeDoc(bytes, broadcast);
+		}
+		this.docVersion = remote.version;
 	}
 
 	private async pushDocument(): Promise<void> {
@@ -479,14 +486,7 @@ class SyncStore {
 		} catch (error) {
 			if (!(error instanceof SyncApiError) || error.status !== 409) throw error;
 			const remote = await fetchDoc(this.config);
-			if (remote) {
-				const combined = new Uint8Array([
-					...fromBase64(remote.iv),
-					...fromBase64(remote.ciphertext)
-				]);
-				tracker.mergeDoc(await decryptBinary(this.config.groupKey, combined), true);
-				this.docVersion = remote.version;
-			}
+			if (remote) await this.applyRemoteDoc(remote, true);
 			const retryBytes = tracker.docBinary();
 			const retryHash = await sha256Base64Url(retryBytes);
 			const retry = await encryptBinary(this.config.groupKey, retryBytes);
@@ -547,8 +547,47 @@ class SyncStore {
 		if (this.localChangeTimer) clearTimeout(this.localChangeTimer);
 		this.localChangeTimer = setTimeout(() => {
 			this.localChangeTimer = null;
+			if (this.busy) {
+				this.scheduleSync();
+				return;
+			}
+			void this.pushLocalChange();
+		}, 50);
+	}
+
+	/** Fast path for local edits: push the document without a manifest/doc pull. */
+	private async pushLocalChange(): Promise<void> {
+		if (!this.config || !tracker.loaded) return;
+		if (typeof navigator !== 'undefined' && !navigator.onLine) {
+			this.status = 'offline';
+			return;
+		}
+		this.busy = true;
+		this.status = 'syncing';
+		this.error = null;
+		try {
+			await this.pushDocument();
+			this.lastSyncedAt = new Date().toISOString();
+			localStorage.setItem(LAST_SYNC_KEY, this.lastSyncedAt);
+			this.status = 'idle';
+			this.scheduleFullSync();
+		} catch (error) {
+			this.status = navigator.onLine ? 'error' : 'offline';
+			this.error = error instanceof Error ? error.message : 'Sync failed.';
+			this.scheduleFullSync();
+		} finally {
+			this.busy = false;
+		}
+	}
+
+	/** Follow-up pass for images, manifest changes and last-seen timestamps. */
+	private scheduleFullSync(): void {
+		if (!this.config) return;
+		if (this.fullSyncTimer) clearTimeout(this.fullSyncTimer);
+		this.fullSyncTimer = setTimeout(() => {
+			this.fullSyncTimer = null;
 			void this.syncNow();
-		}, 3000);
+		}, 1500);
 	}
 
 	private startBackground(): void {
@@ -559,6 +598,7 @@ class SyncStore {
 		}, 30000);
 		window.addEventListener('online', this.handleOnline);
 		document.addEventListener('visibilitychange', this.handleVisibility);
+		void this.startLive();
 	}
 
 	private stopBackground(): void {
@@ -569,15 +609,109 @@ class SyncStore {
 		document.removeEventListener('visibilitychange', this.handleVisibility);
 		if (this.localChangeTimer) clearTimeout(this.localChangeTimer);
 		this.localChangeTimer = null;
+		if (this.fullSyncTimer) clearTimeout(this.fullSyncTimer);
+		this.fullSyncTimer = null;
+		this.stopLive();
 	}
 
 	private handleOnline = () => {
+		void this.startLive();
 		void this.syncNow();
 	};
 
 	private handleVisibility = () => {
-		if (document.visibilityState === 'visible') void this.syncNow();
+		if (document.visibilityState !== 'visible') return;
+		void this.startLive();
+		void this.syncNow();
 	};
+
+	private async startLive(): Promise<void> {
+		if (!this.config || this.liveSocket || typeof WebSocket === 'undefined') return;
+		const config = this.config;
+		try {
+			const url = await liveSocketUrl(config);
+			if (this.config !== config || this.liveSocket) return;
+			const socket = new WebSocket(url);
+			this.liveSocket = socket;
+			socket.onopen = () => {
+				this.liveRetry = 0;
+			};
+			socket.onmessage = (event) => {
+				void this.handleLiveMessage(event.data);
+			};
+			socket.onclose = () => {
+				if (this.liveSocket === socket) this.liveSocket = null;
+				this.scheduleLiveReconnect();
+			};
+			socket.onerror = () => {
+				try {
+					socket.close();
+				} catch {
+					/* ignore */
+				}
+			};
+		} catch {
+			this.scheduleLiveReconnect();
+		}
+	}
+
+	private stopLive(): void {
+		if (this.liveReconnectTimer) clearTimeout(this.liveReconnectTimer);
+		this.liveReconnectTimer = null;
+		this.liveRetry = 0;
+		const socket = this.liveSocket;
+		this.liveSocket = null;
+		try {
+			socket?.close();
+		} catch {
+			/* ignore */
+		}
+	}
+
+	private scheduleLiveReconnect(): void {
+		if (!this.config || this.liveReconnectTimer) return;
+		const delays = [1000, 2000, 5000, 15000, 30000];
+		const delay = delays[Math.min(this.liveRetry, delays.length - 1)];
+		this.liveRetry += 1;
+		this.liveReconnectTimer = setTimeout(() => {
+			this.liveReconnectTimer = null;
+			void this.startLive();
+		}, delay);
+	}
+
+	private async handleLiveMessage(raw: unknown): Promise<void> {
+		if (typeof raw !== 'string') return;
+		let message: {
+			type?: string;
+			doc?: { version: number; iv: string; ciphertext: string };
+			manifest?: SyncManifest;
+			originDeviceId?: string;
+		};
+		try {
+			message = JSON.parse(raw);
+		} catch {
+			return;
+		}
+		if (!this.config) return;
+		if (message.originDeviceId === this.config.deviceId) return;
+
+		if (message.type === 'doc' && message.doc) {
+			try {
+				await this.applyRemoteDoc(message.doc, true);
+			} catch (error) {
+				console.error('Could not apply realtime sync message', error);
+			}
+			return;
+		}
+
+		if (message.type === 'manifest') {
+			if (message.manifest) {
+				this.manifest = message.manifest;
+				this.notifyPendingDevices(message.manifest);
+			}
+			void this.syncNow();
+		}
+	}
 
 	private async runExclusive(task: () => Promise<void>): Promise<void> {
 		this.busy = true;

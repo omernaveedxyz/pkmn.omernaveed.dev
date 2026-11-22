@@ -55,6 +55,9 @@ function watch(page, label) {
 		if (/403/.test(message.text())) return;
 		// Cloudflare Insights is blocked in some CI/sandbox networks.
 		if (/ERR_/.test(message.text())) return;
+		// Local `wrangler pages dev` cannot host the separate Durable Object
+		// Worker, so realtime falls back to polling during the local test.
+		if (!REMOTE && /WebSocket/.test(message.text())) return;
 		errors.push(`${label} console: ${message.text()}`);
 	});
 }
@@ -74,6 +77,16 @@ try {
 	const pageB = await b.newPage();
 	watch(pageA, 'A');
 	watch(pageB, 'B');
+	/** @type {string[]} */
+	const liveSockets = [];
+	/** @param {import('playwright').Page} page @param {string} label */
+	function watchLive(page, label) {
+		page.on('websocket', (socket) => {
+			if (socket.url().includes('/sync/live')) liveSockets.push(`${label}:${socket.url()}`);
+		});
+	}
+	watchLive(pageA, 'A');
+	watchLive(pageB, 'B');
 
 	await pageA.goto(BASE, { waitUntil: 'domcontentloaded' });
 	await pageA.getByRole('button', { name: /Load example template/ }).click();
@@ -148,6 +161,21 @@ try {
 		{ timeout: 60_000 }
 	);
 	console.log('  ✓ memory metadata and image synced to device B');
+
+	if (REMOTE) {
+		await pageA.waitForTimeout(1500);
+		if (liveSockets.length < 2) throw new Error('Realtime WebSocket connections did not open');
+		const started = Date.now();
+		await pageA
+			.getByRole('button', { name: /^Mark "Collect every item in the region" as done$/ })
+			.click();
+		await pageB
+			.getByRole('button', { name: /^Mark "Collect every item in the region" as not done$/ })
+			.waitFor({ timeout: 5000 });
+		const latency = Date.now() - started;
+		if (latency > 3000) throw new Error(`Realtime edit took ${latency}ms`);
+		console.log(`  ✓ realtime edit reached device B in ${latency}ms`);
+	}
 
 	// Rotating the pairing code must not remove existing devices.
 	await pageA.getByRole('button', { name: 'Settings and data' }).click();

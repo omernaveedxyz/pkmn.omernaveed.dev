@@ -72,6 +72,8 @@ class TrackerStore {
 
 	private doc: TrackerDoc = createTrackerDoc(emptyData());
 	private docUpdatedAt = 0;
+	private docDirty = false;
+	private docFlushTimer: ReturnType<typeof setTimeout> | null = null;
 	private docPersistTimer: ReturnType<typeof setTimeout> | null = null;
 	private docChannel: BroadcastChannel | null = null;
 	private localDocListeners = new Set<(doc: TrackerDoc) => void>();
@@ -172,11 +174,14 @@ class TrackerStore {
 
 	/** Encoded current CRDT state for cloud sync. */
 	docBinary(): Uint8Array {
+		this.flushDoc();
 		return encodeTrackerDoc(this.doc);
 	}
 
 	/** Merge remote CRDT bytes (cloud or another tab) into local state. */
 	mergeDoc(bytes: Uint8Array, broadcast = true): void {
+		// Fold any not-yet-flushed local edits into the doc before merging.
+		this.flushDoc();
 		const merged = mergeTrackerDocs(this.doc, decodeTrackerDoc(bytes));
 		this.setDoc(merged, broadcast);
 	}
@@ -190,6 +195,7 @@ class TrackerStore {
 		const next = trackerData(doc);
 		this.doc = doc;
 		this.data = next;
+		this.docDirty = false;
 		this.docUpdatedAt = Date.now();
 		try {
 			localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
@@ -204,15 +210,37 @@ class TrackerStore {
 	private save(): void {
 		try {
 			const snapshot = $state.snapshot(this.data) as AppData;
-			this.doc = updateTrackerDoc(this.doc, snapshot);
 			this.docUpdatedAt = Date.now();
+			// Persist the lightweight JSON cache immediately; the heavier Automerge
+			// reconciliation/broadcast is deferred so UI interactions stay instant.
 			localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
 			localStorage.setItem(DATA_UPDATED_KEY, String(this.docUpdatedAt));
+			this.docDirty = true;
+			this.scheduleDocFlush();
+		} catch (error) {
+			console.error('Could not save tracker data', error);
+		}
+	}
+
+	private scheduleDocFlush(): void {
+		if (this.docFlushTimer) return;
+		this.docFlushTimer = setTimeout(() => {
+			this.docFlushTimer = null;
+			this.flushDoc();
+		}, 0);
+	}
+
+	private flushDoc(): void {
+		if (!this.docDirty) return;
+		try {
+			const snapshot = $state.snapshot(this.data) as AppData;
+			this.doc = updateTrackerDoc(this.doc, snapshot);
+			this.docDirty = false;
 			this.scheduleDocPersist();
 			this.broadcastDoc();
 			this.notifyLocalDoc();
 		} catch (error) {
-			console.error('Could not save tracker data', error);
+			console.error('Could not update the local CRDT document', error);
 		}
 	}
 
@@ -1191,6 +1219,9 @@ class TrackerStore {
 	}
 
 	async resetAll(): Promise<void> {
+		if (this.docFlushTimer) clearTimeout(this.docFlushTimer);
+		this.docFlushTimer = null;
+		this.docDirty = false;
 		this.data = emptyData();
 		this.doc = createTrackerDoc(this.data);
 		this.docUpdatedAt = Date.now();

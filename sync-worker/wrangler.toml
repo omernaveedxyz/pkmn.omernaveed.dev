@@ -1,0 +1,11 @@
+name = "pkmn-tracker-sync"
+main = "src/index.js"
+compatibility_date = "2026-11-17"
+
+[[durable_objects.bindings]]
+name = "SYNC_ROOMS"
+class_name = "SyncRoom"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["SyncRoom"]

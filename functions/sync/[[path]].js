@@ -65,6 +65,28 @@ function seenKey(groupId, deviceId) {
 	return `seen:${groupId}:${deviceId}`;
 }
 
+function roomStub(env, groupId) {
+	if (!env.SYNC_ROOMS) return null;
+	try {
+		return env.SYNC_ROOMS.get(env.SYNC_ROOMS.idFromName(groupId));
+	} catch {
+		return null;
+	}
+}
+
+async function notifyRoom(env, groupId, message) {
+	const stub = roomStub(env, groupId);
+	if (!stub) return;
+	try {
+		await stub.fetch('https://sync-room/broadcast', {
+			method: 'POST',
+			body: JSON.stringify(message)
+		});
+	} catch (error) {
+		console.error('sync room notify failed', error);
+	}
+}
+
 async function readJson(request) {
 	try {
 		return await request.json();
@@ -156,6 +178,49 @@ async function verifyRequest(context, manifest, statuses) {
 	return { device, body: bodyBytes };
 }
 
+
+/** WebSockets cannot set headers, so the live route signs its query string. */
+async function verifyLiveRequest(context, manifest) {
+	const request = context.request;
+	const url = new URL(request.url);
+	const params = new URLSearchParams(url.searchParams);
+	const deviceId = params.get('device');
+	const timestamp = params.get('timestamp');
+	const signature = params.get('signature');
+	params.delete('signature');
+	if (!deviceId || !timestamp || !signature) return { response: fail('Missing live signature.', 401) };
+	const time = Date.parse(timestamp);
+	if (!Number.isFinite(time) || Math.abs(Date.now() - time) > MAX_CLOCK_SKEW) {
+		return { response: fail('Live request timestamp is stale.', 401) };
+	}
+	const device = manifest.devices.find((candidate) => candidate.id === deviceId);
+	if (!device || !['approved', 'pending'].includes(device.status)) {
+		return { response: fail('This device is not allowed to sync.', 403) };
+	}
+	const canonicalPath = `${url.pathname}?${params.toString()}`;
+	const bodyHash = await sha256Base64Url(new Uint8Array(0));
+	const material = encoder.encode(`${request.method}\n${canonicalPath}\n${timestamp}\n${bodyHash}`);
+	try {
+		const key = await crypto.subtle.importKey(
+			'jwk',
+			device.signingPublicKey,
+			{ name: 'ECDSA', namedCurve: 'P-256' },
+			false,
+			['verify']
+		);
+		const valid = await crypto.subtle.verify(
+			{ name: 'ECDSA', hash: 'SHA-256' },
+			key,
+			fromBase64Url(signature),
+			material
+		);
+		if (!valid) return { response: fail('Invalid live signature.', 401) };
+	} catch {
+		return { response: fail('Invalid live signature.', 401) };
+	}
+	return { device };
+}
+
 function parseJsonBody(body) {
 	if (!body || body.length === 0) return null;
 	try {
@@ -242,6 +307,10 @@ export async function onRequest(context) {
 				});
 				manifest.version += 1;
 				await putManifest(env, manifest);
+				await notifyRoom(env, groupId, {
+					type: 'manifest',
+					manifest: await manifestWithSeen(env, manifest)
+				});
 			}
 			return json({ ok: true, status: 'pending' });
 		}
@@ -250,6 +319,15 @@ export async function onRequest(context) {
 
 		const manifest = await getManifest(env, groupId);
 		if (!manifest) return fail('Sync group not found.', 404);
+
+		if (route === 'live' && context.request.method === 'GET') {
+			const verified = await verifyLiveRequest(context, manifest);
+			if (verified.response) return verified.response;
+			const stub = roomStub(env, groupId);
+			if (!stub) return fail('Realtime sync is not configured.', 503);
+			await touchSeen(env, groupId, verified.device.id);
+			return stub.fetch(context.request);
+		}
 
 		if (route === 'manifest' && context.request.method === 'GET') {
 			const verified = await verifyRequest(context, manifest, ['approved', 'pending']);
@@ -272,8 +350,14 @@ export async function onRequest(context) {
 			device.wrappedKey = body.wrappedKey;
 			manifest.version += 1;
 			await putManifest(env, manifest);
+			const publicManifest = await manifestWithSeen(env, manifest);
+			await notifyRoom(env, groupId, {
+				type: 'manifest',
+				manifest: publicManifest,
+				originDeviceId: verified.device.id
+			});
 			await touchSeen(env, groupId, verified.device.id);
-			return json({ ok: true, manifest: await manifestWithSeen(env, manifest) });
+			return json({ ok: true, manifest: publicManifest });
 		}
 
 		if (route === 'remove-device' && context.request.method === 'POST') {
@@ -288,8 +372,15 @@ export async function onRequest(context) {
 			if (manifest.devices.length === before) return fail('Device not found.', 404);
 			manifest.version += 1;
 			await putManifest(env, manifest);
+			await notifyRoom(env, groupId, { type: 'revoke', deviceId: body.deviceId });
+			const publicManifest = await manifestWithSeen(env, manifest);
+			await notifyRoom(env, groupId, {
+				type: 'manifest',
+				manifest: publicManifest,
+				originDeviceId: verified.device.id
+			});
 			await touchSeen(env, groupId, verified.device.id);
-			return json({ ok: true, manifest: await manifestWithSeen(env, manifest) });
+			return json({ ok: true, manifest: publicManifest });
 		}
 
 		if (route === 'rotate-code' && context.request.method === 'POST') {
@@ -304,8 +395,14 @@ export async function onRequest(context) {
 			manifest.codeExpiresAt = body.codeExpiresAt;
 			manifest.version += 1;
 			await putManifest(env, manifest);
+			const publicManifest = await manifestWithSeen(env, manifest);
+			await notifyRoom(env, groupId, {
+				type: 'manifest',
+				manifest: publicManifest,
+				originDeviceId: verified.device.id
+			});
 			await touchSeen(env, groupId, verified.device.id);
-			return json({ ok: true, manifest: await manifestWithSeen(env, manifest) });
+			return json({ ok: true, manifest: publicManifest });
 		}
 
 		if (route === 'doc' && context.request.method === 'GET') {
@@ -335,6 +432,11 @@ export async function onRequest(context) {
 			const version = currentVersion + 1;
 			manifest.doc = { version, iv: body.iv, ciphertext: body.ciphertext };
 			await putManifest(env, manifest);
+			await notifyRoom(env, groupId, {
+				type: 'doc',
+				doc: manifest.doc,
+				originDeviceId: verified.device.id
+			});
 			await touchSeen(env, groupId, verified.device.id);
 			return json({ ok: true, version });
 		}

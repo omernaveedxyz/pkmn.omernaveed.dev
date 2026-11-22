@@ -34,6 +34,7 @@ pnpm dev             # http://localhost:5173
 | `pnpm test` | Unit tests (Vitest) |
 | `pnpm smoke` | End-to-end smoke test (Playwright + preview build) |
 | `pnpm smoke:sync` | Two-device sync smoke test (needs `pnpm build`; set `SYNC_BASE_URL` for a deployed instance) |
+| `pnpm deploy:sync-worker` | Deploy the realtime Durable Object Worker |
 | `pnpm import:notes` | Parse `sample/` Apple Notes exports into `data-backup/gen1.json` |
 
 ## How data works
@@ -60,6 +61,8 @@ offline, and the cloud only stores encrypted data.
 
 - **CRDT:** tracker state is an Automerge document stored in IndexedDB, so concurrent offline edits
   from multiple devices merge instead of overwriting each other.
+- **Realtime delivery:** a SQLite-backed Durable Object keeps a WebSocket open per device and fans
+  out encrypted document updates immediately. KV remains the durable store and polling fallback.
 - **End-to-end encryption:** the tracker document and each memory image are encrypted with a
   shared AES-GCM group key. The group key is wrapped separately for each approved device using
   ECDH, and never leaves the paired devices.
@@ -77,10 +80,14 @@ offline, and the cloud only stores encrypted data.
 
 ### Sync infrastructure
 
-- `functions/sync/[[path]].js` — serverless sync API (Pages Function)
-- `wrangler.toml` — `SYNC_KV` binding
+- `functions/sync/[[path]].js` — serverless sync API and WebSocket proxy (Pages Function)
+- `sync-worker/` — Durable Object Worker for realtime fan-out and encrypted-doc caching
+- `wrangler.toml` — `SYNC_KV` and `SYNC_ROOMS` bindings
 - `src/lib/sync/` — Automerge document bridge, crypto, API client, sync manager, local state
 - `src/lib/components/SyncSettings.svelte` — pairing/approval/device UI
+
+Deploy the Worker before Pages (`pnpm deploy:sync-worker`, or the CI workflow does both). The
+realtime Worker runs on Cloudflare's Durable Objects free tier.
 
 The sync API requires a Workers KV namespace bound as `SYNC_KV`. It stores only encrypted documents
 and image blobs, device public keys, and the current pairing-code hash. For local end-to-end testing
