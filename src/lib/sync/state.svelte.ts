@@ -146,6 +146,7 @@ class SyncStore {
 	}
 
 	async setupSync(): Promise<void> {
+		let generatedCode: SyncPairingCode | null = null;
 		await this.runExclusive(async () => {
 			const groupId = randomId(16);
 			const deviceId = randomId(16);
@@ -192,12 +193,16 @@ class SyncStore {
 			await saveSyncConfig(config);
 			this.config = config;
 			this.manifest = created;
-			this.pairingCode = { code, expiresAt: codeExpiresAt };
+			generatedCode = { code, expiresAt: codeExpiresAt };
 			this.startBackground();
-			toast.push('Sync enabled. Pair another device from Settings.', 'success', 8000);
 		});
-		// Make sure the encrypted document exists before another device can pair.
+		// Publish the encrypted document before exposing the pairing link.
 		await this.syncNow();
+		if (this.status === 'error') {
+			throw new Error(this.error ?? 'Could not publish the sync document.');
+		}
+		this.pairingCode = generatedCode;
+		toast.push('Sync enabled. Pair another device from Settings.', 'success', 8000);
 	}
 
 	async pairDevice(input: string, replaceLocal = false): Promise<void> {
@@ -311,6 +316,12 @@ class SyncStore {
 			this.pairingMessage = '';
 			this.startBackground();
 			await this.syncNow();
+			if (this.docVersion === 0) {
+				// KV can briefly lag behind the first push; try once more before showing
+				// an empty tracker on the newly paired device.
+				await new Promise((resolve) => setTimeout(resolve, 2000));
+				if (!pending.cancelled) await this.syncNow();
+			}
 			toast.push('This device was approved and is now syncing.', 'success', 8000);
 		} catch (error) {
 			if (this.pendingPairing?.cancelled) return;
@@ -433,6 +444,11 @@ class SyncStore {
 
 	private async pushDocument(): Promise<void> {
 		if (!this.config) return;
+		const hasContent =
+			tracker.data.generations.length > 0 ||
+			tracker.data.changelog.length > 0 ||
+			tracker.data.rules.trim().length > 0;
+		if (this.docVersion === 0 && !hasContent) return;
 		const bytes = tracker.docBinary();
 		const hash = await sha256Base64Url(bytes);
 		if (hash === this.lastPushedHash) return;
@@ -518,7 +534,7 @@ class SyncStore {
 		this.localChangeTimer = setTimeout(() => {
 			this.localChangeTimer = null;
 			void this.syncNow();
-		}, 1500);
+		}, 3000);
 	}
 
 	private startBackground(): void {

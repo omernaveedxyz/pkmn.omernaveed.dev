@@ -90,6 +90,7 @@ try {
 	console.log('  ✓ device A approved device B');
 
 	await pageB.getByText(/This device was approved/).waitFor({ timeout: 30_000 });
+	await pageB.getByText('Up to date').waitFor({ timeout: 30_000 });
 	await pageB.getByRole('dialog', { name: 'Settings & data' }).getByRole('button', { name: 'Close' }).click();
 	await pageB.getByText('Example Generation').first().waitFor({ timeout: 30_000 });
 	console.log('  ✓ device B received the initial document');
@@ -115,12 +116,12 @@ try {
 
 	await pageA.getByRole('button', { name: 'Settings and data' }).click();
 	await pageA.getByRole('button', { name: 'Sync now' }).click();
-	await pageA.waitForTimeout(2500);
+	await pageA.getByText('Up to date').waitFor({ timeout: 30_000 });
 	await pageA.getByRole('dialog', { name: 'Settings & data' }).getByRole('button', { name: 'Close' }).click();
 
 	await pageB.getByRole('button', { name: 'Settings and data' }).click();
 	await pageB.getByRole('button', { name: 'Sync now' }).click();
-	await pageB.waitForTimeout(2500);
+	await pageB.getByText('Up to date').waitFor({ timeout: 30_000 });
 	await pageB.getByRole('dialog', { name: 'Settings & data' }).getByRole('button', { name: 'Close' }).click();
 	await pageB.getByRole('link', { name: 'Example Generation' }).click();
 	await pageB.getByRole('link', { name: /Example Game A/ }).click();
@@ -162,7 +163,7 @@ try {
 
 	await pageB.getByRole('button', { name: 'Settings and data' }).click();
 	await pageB.getByRole('button', { name: 'Sync now' }).click();
-	await pageB.waitForTimeout(2000);
+	await pageB.getByText('Sync error').waitFor({ timeout: 15_000 });
 	const revokedText = await pageB
 		.getByRole('dialog', { name: 'Settings & data' })
 		.innerText();

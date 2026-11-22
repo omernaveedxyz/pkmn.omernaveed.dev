@@ -13,7 +13,7 @@
 
 const encoder = new TextEncoder();
 const MAX_CLOCK_SKEW = 5 * 60 * 1000;
-const SEEN_THROTTLE = 5 * 60 * 1000;
+const SEEN_THROTTLE = 15 * 60 * 1000;
 
 function json(data, status = 200) {
 	return new Response(JSON.stringify(data), {

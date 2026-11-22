@@ -125,7 +125,7 @@
 		const ok = await confirmDialog.ask({
 			title: 'Reset all data?',
 			message:
-				'Every generation, checklist item, changelog entry and memory image in this browser will be removed. Export a backup first if you might want it back.',
+				'Every generation, checklist item, changelog entry and memory image in this browser will be removed. If sync is enabled, the same reset will propagate to your other synced devices. Export a backup first if you might want it back.',
 			confirmLabel: 'Reset everything'
 		});
 		if (!ok) return;
