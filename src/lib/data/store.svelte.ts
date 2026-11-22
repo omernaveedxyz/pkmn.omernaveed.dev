@@ -73,7 +73,10 @@ class TrackerStore {
 	private doc: TrackerDoc = createTrackerDoc(emptyData());
 	private docUpdatedAt = 0;
 	private docDirty = false;
+	private lastSaveAt = 0;
 	private docFlushTimer: ReturnType<typeof setTimeout> | null = null;
+	private docMaxTimer: ReturnType<typeof setTimeout> | null = null;
+	private docIdleHandle: number | null = null;
 	private docPersistTimer: ReturnType<typeof setTimeout> | null = null;
 	private docChannel: BroadcastChannel | null = null;
 	private localDocListeners = new Set<(doc: TrackerDoc) => void>();
@@ -195,6 +198,8 @@ class TrackerStore {
 
 	private setDoc(doc: TrackerDoc, broadcast: boolean): void {
 		const next = trackerData(doc);
+		// A remote merge supersedes any queued local flush.
+		this.cancelDocFlush();
 		this.doc = doc;
 		this.data = next;
 		this.docDirty = false;
@@ -212,6 +217,7 @@ class TrackerStore {
 	private save(): void {
 		try {
 			this.docUpdatedAt = Date.now();
+			this.lastSaveAt = this.docUpdatedAt;
 			this.docDirty = true;
 			this.scheduleDocFlush();
 		} catch (error) {
@@ -219,16 +225,56 @@ class TrackerStore {
 		}
 	}
 
-	private scheduleDocFlush(): void {
+	private cancelDocFlushTimer(): void {
 		if (this.docFlushTimer) clearTimeout(this.docFlushTimer);
-		// Let the click paint first, and coalesce bursts of edits into one pass.
+		this.docFlushTimer = null;
+		if (this.docIdleHandle !== null && typeof cancelIdleCallback === 'function') {
+			cancelIdleCallback(this.docIdleHandle);
+		}
+		this.docIdleHandle = null;
+	}
+
+	private cancelDocFlush(): void {
+		this.cancelDocFlushTimer();
+		if (this.docMaxTimer) clearTimeout(this.docMaxTimer);
+		this.docMaxTimer = null;
+	}
+
+	private scheduleDocFlush(): void {
+		this.cancelDocFlushTimer();
+		// A sustained burst of selections keeps resetting the quiet timer. Flush
+		// at least every few seconds so data still reaches storage, other tabs
+		// and synced devices while the user keeps interacting.
+		if (this.docDirty && this.docMaxTimer === null) {
+			this.docMaxTimer = setTimeout(() => {
+				this.docMaxTimer = null;
+				this.flushDoc();
+			}, 5000);
+		}
+		// Wait for a pause in interaction, then run the heavier persistence and
+		// CRDT work only when the browser is idle. Bursts of clicks never block.
 		this.docFlushTimer = setTimeout(() => {
 			this.docFlushTimer = null;
-			this.flushDoc();
-		}, 200);
+			if (Date.now() - this.lastSaveAt < 400) {
+				this.scheduleDocFlush();
+				return;
+			}
+			if (typeof requestIdleCallback === 'function') {
+				this.docIdleHandle = requestIdleCallback(
+					() => {
+						this.docIdleHandle = null;
+						this.flushDoc();
+					},
+					{ timeout: 1200 }
+				);
+			} else {
+				this.flushDoc();
+			}
+		}, 600);
 	}
 
 	private flushDoc(): void {
+		this.cancelDocFlush();
 		if (!this.docDirty) return;
 		try {
 			const snapshot = $state.snapshot(this.data) as AppData;
@@ -241,6 +287,7 @@ class TrackerStore {
 			this.notifyLocalDoc();
 		} catch (error) {
 			console.error('Could not update the local CRDT document', error);
+			this.scheduleDocFlush();
 		}
 	}
 
@@ -1241,8 +1288,7 @@ class TrackerStore {
 	}
 
 	async resetAll(): Promise<void> {
-		if (this.docFlushTimer) clearTimeout(this.docFlushTimer);
-		this.docFlushTimer = null;
+		this.cancelDocFlush();
 		this.docDirty = false;
 		this.data = emptyData();
 		this.doc = createTrackerDoc(this.data);
