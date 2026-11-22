@@ -84,6 +84,8 @@ class TrackerStore {
 		if (this.loaded) return;
 		this.listenForCrossTabChanges();
 		this.setupCrossTabChannel();
+		window.addEventListener('pagehide', this.handlePageHide);
+		document.addEventListener('visibilitychange', this.handleVisibilityPersist);
 		try {
 			const storedDoc = await loadLocalDoc();
 			const raw = localStorage.getItem(STORAGE_KEY);
@@ -209,12 +211,7 @@ class TrackerStore {
 
 	private save(): void {
 		try {
-			const snapshot = $state.snapshot(this.data) as AppData;
 			this.docUpdatedAt = Date.now();
-			// Persist the lightweight JSON cache immediately; the heavier Automerge
-			// reconciliation/broadcast is deferred so UI interactions stay instant.
-			localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
-			localStorage.setItem(DATA_UPDATED_KEY, String(this.docUpdatedAt));
 			this.docDirty = true;
 			this.scheduleDocFlush();
 		} catch (error) {
@@ -223,17 +220,20 @@ class TrackerStore {
 	}
 
 	private scheduleDocFlush(): void {
-		if (this.docFlushTimer) return;
+		if (this.docFlushTimer) clearTimeout(this.docFlushTimer);
+		// Let the click paint first, and coalesce bursts of edits into one pass.
 		this.docFlushTimer = setTimeout(() => {
 			this.docFlushTimer = null;
 			this.flushDoc();
-		}, 0);
+		}, 200);
 	}
 
 	private flushDoc(): void {
 		if (!this.docDirty) return;
 		try {
 			const snapshot = $state.snapshot(this.data) as AppData;
+			localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
+			localStorage.setItem(DATA_UPDATED_KEY, String(this.docUpdatedAt));
 			this.doc = updateTrackerDoc(this.doc, snapshot);
 			this.docDirty = false;
 			this.scheduleDocPersist();
@@ -243,6 +243,27 @@ class TrackerStore {
 			console.error('Could not update the local CRDT document', error);
 		}
 	}
+
+	/** Persist the JSON cache synchronously when the page is backgrounded/closing. */
+	private persistJsonNow(): void {
+		if (!this.docDirty) return;
+		try {
+			const snapshot = $state.snapshot(this.data) as AppData;
+			this.docUpdatedAt = Date.now();
+			localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
+			localStorage.setItem(DATA_UPDATED_KEY, String(this.docUpdatedAt));
+		} catch (error) {
+			console.error('Could not persist tracker data', error);
+		}
+	}
+
+	private handlePageHide = (): void => {
+		this.persistJsonNow();
+	};
+
+	private handleVisibilityPersist = (): void => {
+		if (document.visibilityState === 'hidden') this.persistJsonNow();
+	};
 
 	private handleStorageChange = (event: StorageEvent): void => {
 		if (!this.loaded) return;
@@ -1170,6 +1191,7 @@ class TrackerStore {
 			const parsed = normalizeAppData(JSON.parse(raw));
 			this.data = parsed;
 			this.save();
+			this.flushDoc();
 			return { ok: true };
 		} catch (error) {
 			return {

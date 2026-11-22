@@ -126,6 +126,9 @@ try {
 	await itemRow.getByText('Oct 4, 2026').waitFor();
 	remember('completion date can be edited');
 
+	await page.waitForFunction(() =>
+		(localStorage.getItem('pkmn-tracker-data') ?? '').includes('2026-10-04')
+	);
 	const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('pkmn-tracker-data') ?? 'null'));
 	if (!stored) throw new Error('nothing was persisted to localStorage');
 	remember('state persisted to localStorage');
@@ -274,6 +277,10 @@ try {
 	await page.getByText(`${expectedGames} games`).first().waitFor();
 	remember(`backup imports (${expectedGames} games)`);
 
+	await page.waitForFunction((expected) => {
+		const data = JSON.parse(localStorage.getItem('pkmn-tracker-data') ?? 'null');
+		return data?.generations?.[0]?.games?.length === expected;
+	}, expectedGames);
 	const summary = await page.evaluate(() => JSON.parse(localStorage.getItem('pkmn-tracker-data') ?? 'null'));
 	if (summary?.generations?.length !== 1 || summary.generations[0].games.length !== expectedGames) {
 		throw new Error('imported data does not match the backup');
@@ -336,6 +343,10 @@ try {
 	await page.getByRole('button', { name: 'Pidgey' }).waitFor();
 	remember('picker grays out pokemon already tracked elsewhere');
 
+	await page.waitForFunction(() => {
+		const data = JSON.parse(localStorage.getItem('pkmn-tracker-data') ?? 'null');
+		return data?.generations?.[0]?.oak?.sections?.[1]?.entries?.length === 1;
+	});
 	const defaultGames = await page.evaluate(() => {
 		const data = JSON.parse(localStorage.getItem('pkmn-tracker-data') ?? 'null');
 		return (
@@ -487,6 +498,10 @@ try {
 		.getByRole('button', { name: 'Remove', exact: true })
 		.click();
 	await page.getByRole('button', { name: 'Pidgey' }).waitFor({ state: 'detached' });
+	await page.waitForFunction(() => {
+		const data = JSON.parse(localStorage.getItem('pkmn-tracker-data') ?? 'null');
+		return data?.generations?.[0]?.oak?.sections?.[1]?.entries?.length === 0;
+	});
 	const section2Count = await page.evaluate(() => {
 		const data = JSON.parse(localStorage.getItem('pkmn-tracker-data') ?? 'null');
 		return data?.generations?.[0]?.oak?.sections?.[1]?.entries?.length ?? -1;
@@ -537,6 +552,10 @@ try {
 	await page.getByRole('heading', { name: 'Unown forms' }).waitFor();
 	remember('oak and unown views toggle from the top tabs');
 
+	await page.waitForFunction(() => {
+		const data = JSON.parse(localStorage.getItem('pkmn-tracker-data') ?? 'null');
+		return data?.generations?.[0]?.unown?.sections?.length === 1;
+	});
 	const initialUnown = await page.evaluate(() => {
 		const data = JSON.parse(localStorage.getItem('pkmn-tracker-data') ?? 'null');
 		const unown = data?.generations?.[0]?.unown;
@@ -579,6 +598,13 @@ try {
 		.click();
 	await tempStage.waitFor({ state: 'detached' });
 
+	await page.waitForFunction(() => {
+		const data = JSON.parse(localStorage.getItem('pkmn-tracker-data') ?? 'null');
+		const names = data?.generations?.[0]?.unown?.sections?.map(
+			/** @param {{ name: string }} section */ (section) => section.name
+		);
+		return names?.length === 2 && names[0] === 'Early Unown' && names[1] === 'Late Unown';
+	});
 	const customStages = await page.evaluate(() => {
 		const data = JSON.parse(localStorage.getItem('pkmn-tracker-data') ?? 'null');
 		const unown = data?.generations?.[0]?.unown;
