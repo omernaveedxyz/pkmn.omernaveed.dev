@@ -2,6 +2,15 @@ allowBuilds:
   esbuild: true
   workerd: true
 
+minimumReleaseAge: 1440
+
 # Package versions in pnpm-lock.yaml are kept older than pnpm's 24h
-# minimumReleaseAge cooldown (the default policy) so CI's fresh lockfile
-# verification passes without disabling the supply-chain check.
+# minimumReleaseAge cooldown so CI's fresh lockfile verification passes
+# without disabling the supply-chain check. The cooldown is pinned here
+# explicitly (1440 minutes) because pnpm only enforces it at
+# lockfile-write time when it is set in the workspace config — with the
+# default alone, freshly published versions can be locked locally and
+# only rejected later by CI's --frozen-lockfile verification.
+# renovate.json gates dependency update PRs at 2 days (minimumReleaseAge),
+# comfortably above this cooldown, so Renovate never proposes a release
+# that pnpm would refuse to lock.
