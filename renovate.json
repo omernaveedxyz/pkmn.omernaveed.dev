@@ -5,5 +5,7 @@
   "rangeStrategy": "replace",
   "prConcurrentLimit": 10,
   "prHourlyLimit": 0,
-  "vulnerabilityAlerts": { "enabled": true }
+  "vulnerabilityAlerts": { "enabled": true },
+  "minimumReleaseAge": "2 days",
+  "internalChecksFilter": "strict"
 }
