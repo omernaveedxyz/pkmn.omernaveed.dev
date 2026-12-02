@@ -3,7 +3,7 @@
 	import type { Team } from '#lib/types';
 	import { tracker } from '#lib/data/store.svelte';
 	import { teamGenerationLabel, teamSpriteFallbackUrl, teamSpriteUrl } from '#lib/data/team-meta';
-	import { iconButton } from '#lib/ui/classes';
+	import { teamIconButton } from '#lib/ui/team-classes';
 
 	interface Props {
 		team: Team;
@@ -68,12 +68,12 @@
 	</a>
 
 	<div class="absolute top-3 right-3 flex items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
-		<button type="button" class={iconButton} title="Duplicate team" onclick={onduplicate}>
+		<button type="button" class={teamIconButton} title="Duplicate team" onclick={onduplicate}>
 			<Copy class="size-4" />
 		</button>
 		<button
 			type="button"
-			class="{iconButton} hover:!text-rose-600 dark:hover:!text-rose-400"
+			class="{teamIconButton} hover:!text-rose-600 dark:hover:!text-rose-400"
 			title="Delete team"
 			onclick={ondelete}
 		>

@@ -209,7 +209,6 @@ describe('normalizeAppData', () => {
 							name: 'Pikachu',
 							sprite: 'pikachu',
 							ability: 'Static',
-							gender: 'male',
 							item: 'lightball',
 							moves: ['thunderbolt', 'surf', 'thunderbolt', 'quickattack', 'irontail']
 						},
@@ -225,7 +224,6 @@ describe('normalizeAppData', () => {
 		expect(team.slots[0]).toMatchObject({
 			speciesId: 'pikachu',
 			ability: 'Static',
-			gender: 'male',
 			item: 'lightball',
 			moves: ['thunderbolt', 'surf', 'quickattack', 'irontail']
 		});

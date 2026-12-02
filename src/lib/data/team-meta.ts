@@ -42,3 +42,33 @@ export function teamSpriteUrl(generation: number, sprite: string): string {
 export function teamSpriteFallbackUrl(dex: number): string {
 	return `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${dex}.png`;
 }
+
+/** Serebii Attackdex path for each generation's move pages. */
+const SEREBII_ATTACKDEX: Record<number, string> = {
+	1: 'attackdex',
+	2: 'attackdex-gs',
+	3: 'attackdex-rs',
+	4: 'attackdex-dp',
+	5: 'attackdex-bw',
+	6: 'attackdex-xy',
+	7: 'attackdex-sm',
+	8: 'attackdex-swsh',
+	9: 'attackdex-sv'
+};
+
+/**
+ * Generation-specific Serebii move page. Hidden Power variants point at the
+ * base move page; the rest use Serebii's slug (spaces removed, existing
+ * hyphens kept, apostrophes dropped).
+ */
+export function serebiiMoveUrl(moveName: string, generation: number): string | null {
+	const path = SEREBII_ATTACKDEX[generation];
+	if (!path) return null;
+	const base = /^hidden power/i.test(moveName) ? 'Hidden Power' : moveName;
+	const slug = base
+		.toLowerCase()
+		.replace(/[.,]/g, '')
+		.replace(/\s+/g, '');
+	if (!slug) return null;
+	return `https://www.serebii.net/${path}/${slug}.shtml`;
+}

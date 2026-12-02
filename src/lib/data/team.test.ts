@@ -1,13 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import type { TeamSlot } from '../types';
 import { exportShowdownTeam, parseShowdownTeam } from './showdown';
-import { teamGenerationLabel, teamSpriteDir, teamSpriteUrl } from './team-meta';
+import {
+	teamGenerationLabel,
+	teamSpriteDir,
+	teamSpriteUrl,
+	serebiiMoveUrl
+} from './team-meta';
 import {
 	abilityOptions,
 	baseStatTotal,
+	defensiveMembersForType,
 	defensiveProfile,
 	findSpeciesForGeneration,
-	genderOptions,
 	getItemName,
 	getMove,
 	isItemLegal,
@@ -15,6 +20,7 @@ import {
 	itemsForGeneration,
 	legalMoves,
 	offensiveCoverage,
+	offensiveMovesForType,
 	sanitizeSlot,
 	searchTeamSpecies,
 	speciesPool,
@@ -96,14 +102,6 @@ describe('generation-accurate species data', () => {
 		expect(abilityOptions(5, 'magnemite')).toContain('Analytic');
 	});
 
-	it('limits gender options to what the species can be', () => {
-		expect(genderOptions(1, 'pikachu')).toEqual([]);
-		expect(genderOptions(9, 'magnemite')).toEqual([]);
-		expect(genderOptions(9, 'salazzle')).toEqual(['female']);
-		expect(genderOptions(9, 'gallade')).toEqual(['male']);
-		expect(genderOptions(9, 'pikachu')).toEqual(['male', 'female']);
-	});
-
 	it('computes base stat totals from the generation snapshot', () => {
 		expect(baseStatTotal(1, 'mewtwo')).toBe(106 + 110 + 90 + 154 + 130);
 		expect(baseStatTotal(6, 'mewtwo')).toBe(106 + 110 + 90 + 154 + 90 + 130);
@@ -178,6 +176,22 @@ describe('generation sprites', () => {
 		expect(teamGenerationLabel(1)).toBe('Gen 1 · Kanto');
 		expect(teamGenerationLabel(9)).toBe('Gen 9 · Paldea');
 	});
+
+	it('builds generation-specific Serebii move links', () => {
+		expect(serebiiMoveUrl('Flamethrower', 6)).toBe(
+			'https://www.serebii.net/attackdex-xy/flamethrower.shtml'
+		);
+		expect(serebiiMoveUrl('Flamethrower', 9)).toBe(
+			'https://www.serebii.net/attackdex-sv/flamethrower.shtml'
+		);
+		expect(serebiiMoveUrl('Flamethrower', 1)).toBe(
+			'https://www.serebii.net/attackdex/flamethrower.shtml'
+		);
+		expect(serebiiMoveUrl('Will-O-Wisp', 6)).toContain('/will-o-wisp.shtml');
+		expect(serebiiMoveUrl('King\'s Shield', 6)).toContain('/king\'sshield.shtml');
+		expect(serebiiMoveUrl('Hidden Power Water', 6)).toContain('/hiddenpower.shtml');
+		expect(serebiiMoveUrl('Flamethrower', 0)).toBeNull();
+	});
 });
 
 describe('team analysis', () => {
@@ -195,6 +209,22 @@ describe('team analysis', () => {
 		expect(coverage.find((entry) => entry.type === 'Grass')?.covered).toBe(true);
 		expect(coverage.find((entry) => entry.type === 'Water')?.covered).toBe(false);
 		expect(uncoveredTypes(1, [slot('charmander', ['ember'])])).toContain('Water');
+	});
+
+	it('breaks defensive matchups down per Pokémon for a clicked type', () => {
+		const members = defensiveMembersForType(
+			1,
+			[slot('charmander'), slot('squirtle')],
+			'Water'
+		);
+		expect(members.find((member) => member.name === 'Charmander')?.multiplier).toBe(2);
+		expect(members.find((member) => member.name === 'Squirtle')?.multiplier).toBe(0.5);
+	});
+
+	it('breaks offensive coverage down per move for a clicked type', () => {
+		const moves = offensiveMovesForType(1, [slot('charmander', ['ember'])], 'Grass');
+		expect(moves).toHaveLength(1);
+		expect(moves[0]).toMatchObject({ pokemon: 'Charmander', moveName: 'Ember', multiplier: 2 });
 	});
 
 	it('sanitizes slots after a generation change', () => {
@@ -228,7 +258,7 @@ Ability: Static
 - Thunderbolt
 - Surf`;
 
-	it('parses species, item, ability, gender and moves', () => {
+	it('parses species, item, ability and moves', () => {
 		const { slots, errors } = parseShowdownTeam(6, text);
 		expect(errors).toEqual([]);
 		expect(slots[0]).toMatchObject({
@@ -237,7 +267,7 @@ Ability: Static
 			ability: 'Blaze',
 			moves: ['flamethrower', 'dragonclaw', 'roost', 'earthquake']
 		});
-		expect(slots[1]).toMatchObject({ speciesId: 'pikachu', gender: 'male', item: 'lightball' });
+		expect(slots[1]).toMatchObject({ speciesId: 'pikachu', item: 'lightball' });
 		expect(slots[2]).toBeNull();
 	});
 
@@ -259,6 +289,5 @@ Ability: Static
 		expect(reimported.errors).toEqual([]);
 		expect(reimported.slots[0]?.speciesId).toBe('charizard');
 		expect(reimported.slots[0]?.moves).toEqual(slots[0]?.moves);
-		expect(reimported.slots[1]?.gender).toBe('male');
 	});
 });

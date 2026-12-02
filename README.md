@@ -171,21 +171,22 @@ Object and has been deleted.
 - **Generation-accurate data** comes from a bundled dataset generated from the Pokémon Showdown
   data layer (`@pkmn/dex` + `@pkmn/data`, dev-only) by `pnpm build:team-data`. That covers per-gen
   base stats (Gen 1 shows a single Special stat), types (e.g. Magnemite's Steel typing from Gen 2,
-  Fairy from Gen 6), abilities (including hidden abilities from Gen 5), gender rates, held items,
+  Fairy from Gen 6), abilities (including hidden abilities from Gen 5), held items,
   per-gen move stats, type charts and learnsets. The JSON files in `src/lib/data/team/` are
   committed; the app makes no data API calls at runtime.
 - **Availability:** Gens 1–7 use their national dex; Gen 8 and Gen 9 use the Sword/Shield and
   Scarlet/Violet rosters (DLC included). Non-cosmetic formes are selectable; Megas, Primal, Gmax,
   Totem and purely cosmetic formes are excluded.
-- **Options are restricted per generation:** abilities, genders, held items and the four move slots
-  only offer what that Pokémon can actually have in the chosen generation (moves are checked
-  against its learnset and the generation's move list).
+- **Options are restricted per generation:** abilities, held items and the four move slots only
+  offer what that Pokémon can actually have in the chosen generation (moves are checked against
+  its learnset and the generation's move list).
 - **Sprites** use Pokémon Showdown's CDN: in-game sprites for Gens 1–5, 3DS-era renders for Gens 6–7
-  and HOME renders for Gens 8–9. Each slot links to its generation-specific Serebii Pokédex page
-  (the same URL scheme as the Oak tracker).
+  and HOME renders for Gens 8–9. Each slot links to its generation-specific Serebii Pokédex page,
+  and every move links to its generation's Serebii Attackdex page.
 - **Coverage:** the team page shows a defensive chart (weak/resist/immune members per attacking
   type) and an offensive chart (which defending types the team's damaging moves hit super
-  effectively), plus warnings for shared weaknesses and uncovered types.
+  effectively), plus warnings for shared weaknesses and uncovered types. Clicking any chart cell
+  drills down into the exact Pokémon and multipliers (defence) or moves and matchups (offence).
 - **Pokémon Showdown import/export:** paste a Showdown team to fill the slots (illegal species,
   items and moves are skipped with a note), or copy the team back out in the same format.
 - Teams live in the same Automerge document as the tracker, so backups and cross-device sync

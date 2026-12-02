@@ -1,4 +1,4 @@
-import type { TeamGender, TeamSlot } from '../types';
+import type { TeamSlot } from '../types';
 import rawSpecies from './team/species.json';
 import rawLearnsets from './team/learnsets.json';
 import rawMoves from './team/moves.json';
@@ -240,21 +240,6 @@ export function abilityOptions(generation: number, speciesId: string): string[] 
 	return speciesSnapshot(generation, speciesId)?.abilities ?? [];
 }
 
-/** Genders this species can actually be in a generation. */
-export function genderOptions(generation: number, speciesId: string): TeamGender[] {
-	const snapshot = speciesSnapshot(generation, speciesId);
-	if (!snapshot || generation < 2 || snapshot.gender === null) return [];
-	if (snapshot.gender <= 0) return ['male'];
-	if (snapshot.gender >= 1) return ['female'];
-	return ['male', 'female'];
-}
-
-export function genderLabel(gender: TeamGender | undefined): string {
-	if (gender === 'male') return 'Male';
-	if (gender === 'female') return 'Female';
-	return 'Genderless';
-}
-
 export interface StatRow {
 	key: 'hp' | 'atk' | 'def' | 'spa' | 'spd' | 'spe' | 'spc';
 	label: string;
@@ -397,13 +382,76 @@ export function uncoveredTypes(
 		.map((entry) => entry.type);
 }
 
+export interface DefensiveMemberDetail {
+	name: string;
+	sprite: string;
+	dex: number;
+	/** Damage multiplier this attacking type deals to the member. */
+	multiplier: number;
+}
+
+/** Every team member's matchup against one attacking type (for a cell drill-down). */
+export function defensiveMembersForType(
+	generation: number,
+	slots: (TeamSlot | null)[],
+	type: string
+): DefensiveMemberDetail[] {
+	const rows: DefensiveMemberDetail[] = [];
+	for (const slot of filledSlots(slots)) {
+		const snapshot = speciesSnapshot(generation, slot.speciesId);
+		if (!snapshot) continue;
+		let multiplier = 1;
+		for (const defending of snapshot.types) {
+			multiplier *= typeEffectiveness(generation, type, defending);
+		}
+		rows.push({ name: slot.name, sprite: slot.sprite, dex: slot.dex, multiplier });
+	}
+	return rows;
+}
+
+export interface OffensiveMoveDetail {
+	pokemon: string;
+	sprite: string;
+	dex: number;
+	moveId: string;
+	moveName: string;
+	moveType: string;
+	/** Damage multiplier this move deals to the selected defending type. */
+	multiplier: number;
+}
+
+/** Every damaging team move against one defending type (for a cell drill-down). */
+export function offensiveMovesForType(
+	generation: number,
+	slots: (TeamSlot | null)[],
+	type: string
+): OffensiveMoveDetail[] {
+	const rows: OffensiveMoveDetail[] = [];
+	for (const slot of filledSlots(slots)) {
+		for (const moveId of slot.moves) {
+			const move = getMove(generation, moveId);
+			if (!move || move.power <= 0 || move.category === 'Status') continue;
+			if (!typeList(generation).includes(move.type)) continue;
+			rows.push({
+				pokemon: slot.name,
+				sprite: slot.sprite,
+				dex: slot.dex,
+				moveId,
+				moveName: move.name,
+				moveType: move.type,
+				multiplier: typeEffectiveness(generation, move.type, type)
+			});
+		}
+	}
+	return rows;
+}
+
 /** Drops options that are not legal in a generation (used after a gen change or import). */
 export function sanitizeSlot(generation: number, slot: TeamSlot | null): TeamSlot | null {
 	if (!slot) return null;
 	const species = findSpeciesForGeneration(generation, slot.speciesId);
 	if (!species) return null;
 	const abilities = abilityOptions(generation, slot.speciesId);
-	const genders = genderOptions(generation, slot.speciesId);
 	const cleaned: TeamSlot = {
 		speciesId: slot.speciesId,
 		dex: species.dex,
@@ -412,7 +460,6 @@ export function sanitizeSlot(generation: number, slot: TeamSlot | null): TeamSlo
 		moves: slot.moves.filter((moveId) => isMoveLegal(generation, slot.speciesId, moveId)).slice(0, 4)
 	};
 	if (slot.ability && abilities.includes(slot.ability)) cleaned.ability = slot.ability;
-	if (slot.gender && genders.includes(slot.gender)) cleaned.gender = slot.gender;
 	if (slot.item && isItemLegal(generation, slot.item)) cleaned.item = slot.item;
 	return cleaned;
 }

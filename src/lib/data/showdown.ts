@@ -1,14 +1,13 @@
 import type { TeamSlot } from '../types';
 import {
+	abilityOptions,
 	findSpeciesForGeneration,
 	getItemName,
 	getMove,
 	isItemLegal,
 	isMoveLegal,
 	itemsForGeneration,
-	legalMoves,
-	abilityOptions,
-	genderOptions
+	legalMoves
 } from './team';
 
 /** Parses a Pokémon Showdown text team into slots for one generation. */
@@ -42,12 +41,9 @@ export function parseShowdownTeam(
 			header = header.slice(0, atIndex).trim();
 		}
 
-		let gender: TeamSlot['gender'];
+		// Strip a Showdown gender marker; the builder does not store gender.
 		const genderMatch = /\s*\((M|F)\)\s*$/i.exec(header);
-		if (genderMatch) {
-			gender = genderMatch[1].toUpperCase() === 'M' ? 'male' : 'female';
-			header = header.slice(0, genderMatch.index).trim();
-		}
+		if (genderMatch) header = header.slice(0, genderMatch.index).trim();
 
 		// "Nickname (Species)" when a nickname is present.
 		const nicknameMatch = /^(.+?)\s+\((.+)\)$/.exec(header);
@@ -74,16 +70,6 @@ export function parseShowdownTeam(
 				(ability) => ability.toLowerCase() === value.toLowerCase()
 			);
 			if (match) slot.ability = match;
-		}
-
-		const explicitGender = lines.find((line) => /^Gender:\s*/i.test(line));
-		if (explicitGender) {
-			const value = explicitGender.replace(/^Gender:\s*/i, '').trim().toUpperCase();
-			if (value === 'M') gender = 'male';
-			else if (value === 'F') gender = 'female';
-		}
-		if (gender && genderOptions(generation, species.id).includes(gender)) {
-			slot.gender = gender;
 		}
 
 		if (itemName) {
@@ -122,8 +108,6 @@ export function exportShowdownTeam(generation: number, slots: (TeamSlot | null)[
 		const item = slot.item ? getItemName(slot.item) : undefined;
 		lines.push(`${slot.name}${item ? ` @ ${item}` : ''}`);
 		if (slot.ability) lines.push(`Ability: ${slot.ability}`);
-		if (slot.gender === 'male') lines.push('Gender: M');
-		else if (slot.gender === 'female') lines.push('Gender: F');
 		for (const moveId of slot.moves) {
 			const move = getMove(generation, moveId);
 			if (move) lines.push(`- ${move.name}`);

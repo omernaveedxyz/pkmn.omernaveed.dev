@@ -245,14 +245,12 @@ function normalizeTeamSlot(raw: unknown): TeamSlot | null {
 			if (moves.length === 4) break;
 		}
 	}
-	const gender = raw.gender;
 	return {
 		speciesId,
 		dex: Math.max(0, Math.round(num(raw.dex) ?? 0)),
 		name: str(raw.name) ?? speciesId,
 		sprite: str(raw.sprite) ?? speciesId,
 		ability: str(raw.ability),
-		gender: gender === 'male' || gender === 'female' || gender === 'genderless' ? gender : undefined,
 		item: str(raw.item),
 		moves
 	};

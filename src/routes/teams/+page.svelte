@@ -6,7 +6,8 @@
 	import type { Team } from '#lib/types';
 	import { tracker } from '#lib/data/store.svelte';
 	import { TEAM_GENERATIONS, teamGenerationLabel } from '#lib/data/team-meta';
-	import { btnPrimary, btnSecondary, card, input, label as labelClass } from '#lib/ui/classes';
+	import { card } from '#lib/ui/classes';
+	import { teamButtonPrimary, teamButtonSecondary, teamInput, teamLabel } from '#lib/ui/team-classes';
 	import { confirmDialog } from '#lib/ui/confirm.svelte';
 	import { toast } from '#lib/ui/toast.svelte';
 
@@ -71,7 +72,7 @@
 						you play whenever you like.
 					</p>
 				</div>
-				<button type="button" class={btnPrimary} onclick={() => (createOpen = true)}>
+				<button type="button" class={teamButtonPrimary} onclick={() => (createOpen = true)}>
 					<Plus class="size-4" /> New team
 				</button>
 			</div>
@@ -91,7 +92,7 @@
 						Pokémon, moves and items. You can also paste a Pokémon Showdown team.
 					</p>
 				</div>
-				<button type="button" class={btnPrimary} onclick={() => (createOpen = true)}>
+				<button type="button" class={teamButtonPrimary} onclick={() => (createOpen = true)}>
 					<Plus class="size-4" /> Create your first team
 				</button>
 			</div>
@@ -109,26 +110,26 @@
 	<Modal open={true} title="New team" onclose={() => (createOpen = false)}>
 		<form onsubmit={createTeam} class="space-y-3">
 			<div>
-				<label class={labelClass} for="new-team-title">Title</label>
+				<label class={teamLabel} for="new-team-title">Title</label>
 				<input
 					id="new-team-title"
-					class="{input} mt-1"
+					class="{teamInput} mt-1"
 					bind:value={newTitle}
 					placeholder="e.g. Crystal — Elite Four run"
 					autofocus
 				/>
 			</div>
 			<div>
-				<label class={labelClass} for="new-team-generation">Building for</label>
-				<select id="new-team-generation" class="{input} mt-1" bind:value={newGeneration}>
+				<label class={teamLabel} for="new-team-generation">Building for</label>
+				<select id="new-team-generation" class="{teamInput} mt-1" bind:value={newGeneration}>
 					{#each TEAM_GENERATIONS as value (value)}
 						<option {value}>{teamGenerationLabel(value)}</option>
 					{/each}
 				</select>
 			</div>
 			<div class="flex justify-end gap-2 pt-1">
-				<button type="button" class={btnSecondary} onclick={() => (createOpen = false)}>Cancel</button>
-				<button type="submit" class={btnPrimary}>Create team</button>
+				<button type="button" class={teamButtonSecondary} onclick={() => (createOpen = false)}>Cancel</button>
+				<button type="submit" class={teamButtonPrimary}>Create team</button>
 			</div>
 		</form>
 	</Modal>

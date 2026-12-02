@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { ArrowLeft, Copy, Swords, Trash2, Upload } from '@lucide/svelte';
+	import { ArrowLeft, Copy, Plus, Swords, Trash2, Upload } from '@lucide/svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import Modal from '#lib/components/Modal.svelte';
@@ -12,14 +12,15 @@
 	import { sanitizeSlot, type TeamSpecies } from '#lib/data/team';
 	import { TEAM_GENERATIONS, teamGenerationLabel } from '#lib/data/team-meta';
 	import { formatDate } from '#lib/data/dates';
+	import { card } from '#lib/ui/classes';
 	import {
-		btnPrimary,
-		btnSecondary,
-		card,
-		iconButton,
-		input,
-		label as labelClass
-	} from '#lib/ui/classes';
+		teamButtonPrimary,
+		teamButtonSecondary,
+		teamIconButton,
+		teamInput,
+		teamLabel,
+		teamTextarea
+	} from '#lib/ui/team-classes';
 	import { confirmDialog } from '#lib/ui/confirm.svelte';
 	import { toast } from '#lib/ui/toast.svelte';
 
@@ -140,15 +141,15 @@
 				<ArrowLeft class="size-3.5" /> Teams
 			</a>
 			<div class="flex items-center gap-1.5">
-				<button type="button" class={btnSecondary} onclick={() => (showdownOpen = true)}>
+				<button type="button" class={teamButtonSecondary} onclick={() => (showdownOpen = true)}>
 					<Upload class="size-3.5" /> Showdown
 				</button>
-				<button type="button" class={iconButton} title="Duplicate team" onclick={duplicateTeam}>
+				<button type="button" class={teamIconButton} title="Duplicate team" onclick={duplicateTeam}>
 					<Copy class="size-4" />
 				</button>
 				<button
 					type="button"
-					class="{iconButton} hover:!text-rose-600 dark:hover:!text-rose-400"
+					class="{teamIconButton} hover:!text-rose-600 dark:hover:!text-rose-400"
 					title="Delete team"
 					onclick={removeTeam}
 				>
@@ -159,17 +160,17 @@
 
 		<div class="{card} p-5 sm:p-6">
 			<input
-				class="w-full rounded-lg border border-transparent bg-transparent px-0 text-2xl font-extrabold tracking-tight transition-colors outline-none focus:border-b-slate-300 dark:focus:border-b-slate-700 sm:text-3xl"
+				class="h-14 w-full rounded-lg border border-slate-300 bg-white px-3 text-2xl font-extrabold tracking-tight text-slate-900 transition outline-none focus:border-slate-500 focus:ring-2 focus:ring-slate-400/30 sm:text-3xl dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
 				value={team.title}
 				onchange={updateTitle}
 				aria-label="Team title"
 			/>
-			<div class="mt-3 grid gap-3 sm:grid-cols-2">
+			<div class="mt-4 grid items-start gap-4 sm:grid-cols-2">
 				<div>
-					<label class={labelClass} for="team-generation">Built for</label>
+					<label class={teamLabel} for="team-generation">Built for</label>
 					<select
 						id="team-generation"
-						class="{input} mt-1"
+						class="{teamInput} mt-1"
 						value={team.generation}
 						onchange={changeGeneration}
 					>
@@ -179,44 +180,42 @@
 					</select>
 				</div>
 				<div>
-					<div class="flex items-center justify-between">
-						<span class={labelClass}>Assigned games</span>
-						<button
-							type="button"
-							class="text-[11px] font-semibold text-slate-500 underline hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
-							onclick={() => (gamesOpen = true)}
-						>
-							Assign
-						</button>
-					</div>
-					<div class="mt-1 flex min-h-9 flex-wrap items-center gap-1">
-						{#if assignedGames.length === 0}
-							<span class="text-[11px] text-slate-400 dark:text-slate-500">
-								Not assigned to any game.
+					<span class={teamLabel}>Assigned games</span>
+					<div
+						class="mt-1 flex min-h-11 flex-wrap items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 dark:border-slate-700 dark:bg-slate-900"
+					>
+						{#each assignedGames as entry (entry.game.id)}
+							<span
+								class="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold dark:bg-slate-800"
+							>
+								{entry.game.title}
+								<button
+									type="button"
+									class="rounded-full p-0.5 text-slate-400 hover:text-rose-600 dark:hover:text-rose-400"
+									title="Unassign {entry.game.title}"
+									onclick={() => tracker.toggleTeamGame(team.id, entry.game.id)}
+								>
+									×
+								</button>
 							</span>
 						{:else}
-							{#each assignedGames as entry (entry.game.id)}
-								<span class="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold dark:bg-slate-800">
-									{entry.game.title}
-									<button
-										type="button"
-										class="rounded-full p-0.5 text-slate-400 hover:text-rose-600 dark:hover:text-rose-400"
-										title="Unassign {entry.game.title}"
-										onclick={() => tracker.toggleTeamGame(team.id, entry.game.id)}
-									>
-										×
-									</button>
-								</span>
-							{/each}
-						{/if}
+							<span class="text-xs text-slate-400 dark:text-slate-500">No games assigned.</span>
+						{/each}
+						<button
+							type="button"
+							class="ml-auto inline-flex min-h-7 items-center gap-1 rounded-md px-2 text-xs font-semibold text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+							onclick={() => (gamesOpen = true)}
+						>
+							<Plus class="size-3" /> Assign
+						</button>
 					</div>
 				</div>
 			</div>
 			<div class="mt-3">
-				<label class={labelClass} for="team-notes">Notes</label>
+				<label class={teamLabel} for="team-notes">Notes</label>
 				<textarea
 					id="team-notes"
-					class="{input} mt-1 min-h-16"
+					class="{teamTextarea} mt-1"
 					value={team.notes ?? ''}
 					placeholder="Why this team, EV plans, matchup notes…"
 					onchange={updateNotes}
@@ -287,13 +286,13 @@
 							{#each group.games as game (game.id)}
 								{@const assigned = team.gameIds.includes(game.id)}
 								<label
-									class="flex cursor-pointer items-center gap-2 rounded-lg border px-2.5 py-1.5 text-sm transition-colors {assigned
+									class="flex cursor-pointer items-center gap-3 rounded-lg border px-3 py-2.5 text-sm transition-colors {assigned
 										? 'border-slate-400 bg-slate-50 dark:border-slate-500 dark:bg-slate-800/60'
 										: 'border-slate-200 hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-800/40'}"
 								>
 									<input
 										type="checkbox"
-										class="size-4 accent-slate-900 dark:accent-slate-100"
+										class="size-5 accent-slate-900 dark:accent-slate-100"
 										checked={assigned}
 										onchange={() => tracker.toggleTeamGame(team.id, game.id)}
 									/>
@@ -306,7 +305,7 @@
 			</div>
 		{/if}
 		{#snippet footer()}
-			<button type="button" class={btnPrimary} onclick={() => (gamesOpen = false)}>Done</button>
+			<button type="button" class={teamButtonPrimary} onclick={() => (gamesOpen = false)}>Done</button>
 		{/snippet}
 	</Modal>
 {/if}

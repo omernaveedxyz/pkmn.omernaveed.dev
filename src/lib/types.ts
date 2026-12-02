@@ -138,8 +138,6 @@ export interface ChangelogEntry {
 	unownSectionId?: string;
 }
 
-export type TeamGender = 'male' | 'female' | 'genderless';
-
 /**
  * One Pokémon on a team. `dex`, `name` and `sprite` are denormalized from the
  * bundled team data so light views (lists, game cards) do not need the full
@@ -153,7 +151,6 @@ export interface TeamSlot {
 	/** Showdown sprite file name (`rotom-wash`). */
 	sprite: string;
 	ability?: string;
-	gender?: TeamGender;
 	item?: string;
 	/** Up to four move ids. */
 	moves: string[];

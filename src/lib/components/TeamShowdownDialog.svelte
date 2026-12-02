@@ -3,7 +3,7 @@
 	import { exportShowdownTeam, parseShowdownTeam } from '#lib/data/showdown';
 	import { teamGenerationLabel } from '#lib/data/team-meta';
 	import { toast } from '#lib/ui/toast.svelte';
-	import { btnPrimary, btnSecondary, input } from '#lib/ui/classes';
+	import { teamButtonPrimary, teamButtonSecondary, teamTextarea } from '#lib/ui/team-classes';
 	import Modal from './Modal.svelte';
 
 	interface Props {
@@ -50,7 +50,7 @@
 		{#each [{ id: 'export', label: 'Export' }, { id: 'import', label: 'Import' }] as tab (tab.id)}
 			<button
 				type="button"
-				class="flex-1 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors {mode === tab.id
+				class="flex-1 rounded-md px-3 py-2 text-sm font-semibold transition-colors {mode === tab.id
 					? 'bg-white text-slate-900 shadow-sm dark:bg-slate-900 dark:text-white'
 					: 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'}"
 				onclick={() => {
@@ -64,7 +64,7 @@
 
 	{#if mode === 'export'}
 		<textarea
-			class="{input} min-h-64 font-mono text-base sm:text-[13px]"
+			class="{teamTextarea} min-h-64 font-mono"
 			readonly
 			value={exported || 'This team is empty.'}
 		></textarea>
@@ -76,7 +76,7 @@
 		<label class="sr-only" for="showdown-import">Paste a Showdown team</label>
 		<textarea
 			id="showdown-import"
-			class="{input} min-h-64 font-mono text-base sm:text-[13px]"
+			class="{teamTextarea} min-h-64 font-mono"
 			bind:value={importText}
 			placeholder={'Charizard @ Charizardite X\nAbility: Blaze\n- Flamethrower\n- Dragon Claw'}
 		></textarea>
@@ -97,15 +97,15 @@
 	{/if}
 
 	{#snippet footer()}
-		<button type="button" class={btnSecondary} onclick={onclose}>Cancel</button>
+		<button type="button" class={teamButtonSecondary} onclick={onclose}>Cancel</button>
 		{#if mode === 'export'}
-			<button type="button" class={btnPrimary} onclick={copy} disabled={!exported}>
+			<button type="button" class={teamButtonPrimary} onclick={copy} disabled={!exported}>
 				Copy team
 			</button>
 		{:else}
 			<button
 				type="button"
-				class={btnPrimary}
+				class={teamButtonPrimary}
 				onclick={apply}
 				disabled={!parsed || parsed.slots.every((slot) => !slot)}
 			>
