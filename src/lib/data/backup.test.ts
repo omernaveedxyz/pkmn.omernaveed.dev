@@ -24,6 +24,7 @@ describe('mediaIds', () => {
 			schemaVersion: 2,
 			rules: '',
 			changelog: [],
+			teams: [],
 			generations: [
 				{
 					id: 'gen',

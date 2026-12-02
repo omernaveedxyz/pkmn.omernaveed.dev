@@ -1,0 +1,418 @@
+import type { TeamGender, TeamSlot } from '../types';
+import rawSpecies from './team/species.json';
+import rawLearnsets from './team/learnsets.json';
+import rawMoves from './team/moves.json';
+import rawItems from './team/items.json';
+import rawTypes from './team/types.json';
+
+/**
+ * Bundled, generation-accurate team-builder data. Generated from the Pokémon
+ * Showdown data layer by `scripts/build-team-data.mjs`; see that file for the
+ * schema and the availability rules.
+ */
+export interface TeamSpeciesSnapshot {
+	types: string[];
+	/** [hp, atk, def, spa, spd, spe] */
+	stats: number[];
+	abilities: string[];
+	/** Female ratio (0–1); `null` for genderless species. */
+	gender: number | null;
+}
+
+export interface TeamSpecies {
+	id: string;
+	name: string;
+	dex: number;
+	/** Showdown sprite file name (`rotom-wash`). */
+	sprite: string;
+	/** Base species name for formes. */
+	base?: string;
+	forme?: string;
+	gens: Record<string, TeamSpeciesSnapshot>;
+}
+
+export interface TeamMove {
+	id: string;
+	name: string;
+	type: string;
+	category: string;
+	power: number;
+	accuracy: number | boolean;
+	pp: number;
+}
+
+interface MoveOverride {
+	name?: string;
+	type?: string;
+	category?: string;
+	power?: number;
+	accuracy?: number | boolean;
+	pp?: number;
+}
+
+interface RawMove extends Required<MoveOverride> {
+	gen: number;
+	changes: Record<string, MoveOverride>;
+}
+
+interface RawItems {
+	items: Record<string, string>;
+	lists: Record<string, string[]>;
+}
+
+interface RawTypes {
+	gens: Record<string, string[]>;
+	charts: Record<string, Record<string, Record<string, number>>>;
+}
+
+const SPECIES = rawSpecies as unknown as TeamSpecies[];
+const LEARNSETS = rawLearnsets as unknown as Record<string, [string, number][]>;
+const MOVES = rawMoves as unknown as { moves: Record<string, RawMove>; lists: Record<string, string[]> };
+const ITEMS = rawItems as unknown as RawItems;
+const TYPES = rawTypes as unknown as RawTypes;
+
+const speciesById = new Map(SPECIES.map((species) => [species.id, species]));
+const poolCache = new Map<number, TeamSpecies[]>();
+const moveSetCache = new Map<number, Set<string>>();
+const legalMoveCache = new Map<string, TeamMove[]>();
+const itemCache = new Map<number, { id: string; name: string }[]>();
+const learnsetCache = new Map<string, Map<string, number>>();
+
+export function allTeamSpecies(): TeamSpecies[] {
+	return SPECIES;
+}
+
+export function findTeamSpecies(id: string): TeamSpecies | undefined {
+	return speciesById.get(id);
+}
+
+/** Species available in a generation's games (DLC included for Gen 8/9). */
+export function speciesPool(generation: number): TeamSpecies[] {
+	let pool = poolCache.get(generation);
+	if (!pool) {
+		pool = SPECIES.filter((species) => Boolean(species.gens[generation]));
+		poolCache.set(generation, pool);
+	}
+	return pool;
+}
+
+export function findSpeciesForGeneration(
+	generation: number,
+	id: string
+): TeamSpecies | undefined {
+	const species = speciesById.get(id);
+	return species?.gens[generation] ? species : undefined;
+}
+
+export function speciesSnapshot(
+	generation: number,
+	id: string
+): TeamSpeciesSnapshot | undefined {
+	return speciesById.get(id)?.gens[generation];
+}
+
+/** Search within a generation's pool: exact name first, then prefix, then contains. */
+export function searchTeamSpecies(
+	generation: number,
+	query: string,
+	limit = 40
+): TeamSpecies[] {
+	const pool = speciesPool(generation);
+	const trimmed = query.trim();
+	if (!trimmed) return pool.slice(0, limit);
+	const lower = trimmed.toLowerCase();
+	if (/^\d+$/.test(trimmed)) {
+		const matches = pool.filter((species) => species.dex === Number(trimmed));
+		if (matches.length > 0) return matches.slice(0, limit);
+	}
+	const exact: TeamSpecies[] = [];
+	const prefix: TeamSpecies[] = [];
+	const contains: TeamSpecies[] = [];
+	for (const species of pool) {
+		const name = species.name.toLowerCase();
+		if (name === lower) exact.push(species);
+		else if (name.startsWith(lower)) prefix.push(species);
+		else if (name.includes(lower)) contains.push(species);
+	}
+	return [...exact, ...prefix, ...contains].slice(0, limit);
+}
+
+function moveSet(generation: number): Set<string> {
+	let set = moveSetCache.get(generation);
+	if (!set) {
+		set = new Set(MOVES.lists[generation] ?? []);
+		moveSetCache.set(generation, set);
+	}
+	return set;
+}
+
+export function getMove(generation: number, id: string): TeamMove | null {
+	const raw = MOVES.moves[id];
+	if (!raw) return null;
+	const value: TeamMove = {
+		id,
+		name: raw.name,
+		type: raw.type,
+		category: raw.category,
+		power: raw.power,
+		accuracy: raw.accuracy,
+		pp: raw.pp
+	};
+	for (let gen = 1; gen <= generation; gen += 1) {
+		Object.assign(value, raw.changes[gen] ?? {});
+	}
+	return value;
+}
+
+export function findMoveIdByName(name: string): string | null {
+	const wanted = name.trim().toLowerCase();
+	for (const [id, move] of Object.entries(MOVES.moves)) {
+		if (move.name.toLowerCase() === wanted) return id;
+	}
+	return null;
+}
+
+function learnsetMasks(speciesId: string): Map<string, number> {
+	let masks = learnsetCache.get(speciesId);
+	if (!masks) {
+		masks = new Map(LEARNSETS[speciesId] ?? []);
+		learnsetCache.set(speciesId, masks);
+	}
+	return masks;
+}
+
+/** Moves the species can know in a generation, sorted by name. */
+export function legalMoves(generation: number, speciesId: string): TeamMove[] {
+	const key = `${generation}:${speciesId}`;
+	const cached = legalMoveCache.get(key);
+	if (cached) return cached;
+	const bit = 1 << (generation - 1);
+	const available = moveSet(generation);
+	const moves: TeamMove[] = [];
+	for (const [moveId, mask] of learnsetMasks(speciesId)) {
+		if (!(mask & bit) || !available.has(moveId)) continue;
+		const move = getMove(generation, moveId);
+		if (move) moves.push(move);
+	}
+	moves.sort((a, b) => a.name.localeCompare(b.name));
+	legalMoveCache.set(key, moves);
+	return moves;
+}
+
+export function isMoveLegal(generation: number, speciesId: string, moveId: string): boolean {
+	const mask = learnsetMasks(speciesId).get(moveId);
+	return Boolean(mask && mask & (1 << (generation - 1)) && moveSet(generation).has(moveId));
+}
+
+export function itemsForGeneration(generation: number): { id: string; name: string }[] {
+	let list = itemCache.get(generation);
+	if (!list) {
+		list = (ITEMS.lists[generation] ?? [])
+			.map((id) => ({ id, name: ITEMS.items[id] }))
+			.filter((item) => Boolean(item.name))
+			.sort((a, b) => a.name.localeCompare(b.name));
+		itemCache.set(generation, list);
+	}
+	return list;
+}
+
+export function getItemName(id: string): string | undefined {
+	return ITEMS.items[id];
+}
+
+export function isItemLegal(generation: number, id: string): boolean {
+	return (ITEMS.lists[generation] ?? []).includes(id);
+}
+
+export function typeList(generation: number): string[] {
+	return TYPES.gens[generation] ?? [];
+}
+
+export function typeEffectiveness(
+	generation: number,
+	attacking: string,
+	defending: string
+): number {
+	return TYPES.charts[generation]?.[attacking]?.[defending] ?? 1;
+}
+
+export function abilityOptions(generation: number, speciesId: string): string[] {
+	return speciesSnapshot(generation, speciesId)?.abilities ?? [];
+}
+
+/** Genders this species can actually be in a generation. */
+export function genderOptions(generation: number, speciesId: string): TeamGender[] {
+	const snapshot = speciesSnapshot(generation, speciesId);
+	if (!snapshot || generation < 2 || snapshot.gender === null) return [];
+	if (snapshot.gender <= 0) return ['male'];
+	if (snapshot.gender >= 1) return ['female'];
+	return ['male', 'female'];
+}
+
+export function genderLabel(gender: TeamGender | undefined): string {
+	if (gender === 'male') return 'Male';
+	if (gender === 'female') return 'Female';
+	return 'Genderless';
+}
+
+export interface StatRow {
+	key: 'hp' | 'atk' | 'def' | 'spa' | 'spd' | 'spe' | 'spc';
+	label: string;
+	value: number;
+}
+
+/** Base stats for the generation; Gen 1 shows a single Special stat. */
+export function statRows(generation: number, speciesId: string): StatRow[] {
+	const stats = speciesSnapshot(generation, speciesId)?.stats;
+	if (!stats) return [];
+	const [hp, atk, def, spa, spd, spe] = stats;
+	if (generation === 1) {
+		return [
+			{ key: 'hp', label: 'HP', value: hp },
+			{ key: 'atk', label: 'Attack', value: atk },
+			{ key: 'def', label: 'Defense', value: def },
+			{ key: 'spc', label: 'Special', value: spa },
+			{ key: 'spe', label: 'Speed', value: spe }
+		];
+	}
+	return [
+		{ key: 'hp', label: 'HP', value: hp },
+		{ key: 'atk', label: 'Attack', value: atk },
+		{ key: 'def', label: 'Defense', value: def },
+		{ key: 'spa', label: 'Sp. Atk', value: spa },
+		{ key: 'spd', label: 'Sp. Def', value: spd },
+		{ key: 'spe', label: 'Speed', value: spe }
+	];
+}
+
+export function baseStatTotal(generation: number, speciesId: string): number {
+	return statRows(generation, speciesId).reduce((total, stat) => total + stat.value, 0);
+}
+
+/** Compact power label for a move (`Status` / `90 BP` / `—` for variable damage). */
+export function movePowerLabel(move: TeamMove): string {
+	if (move.category === 'Status') return 'Status';
+	return move.power > 0 ? `${move.power} BP` : '—';
+}
+
+export function filledSlots(slots: (TeamSlot | null)[]): TeamSlot[] {
+	return slots.filter((slot): slot is TeamSlot => Boolean(slot));
+}
+
+export interface DefensiveProfileEntry {
+	type: string;
+	weak: number;
+	resist: number;
+	immune: number;
+	members: { name: string; multiplier: number }[];
+}
+
+/** How the team's typing fares against each attacking type. */
+export function defensiveProfile(
+	generation: number,
+	slots: (TeamSlot | null)[]
+): DefensiveProfileEntry[] {
+	const members = filledSlots(slots);
+	return typeList(generation).map((type) => {
+		const entry: DefensiveProfileEntry = { type, weak: 0, resist: 0, immune: 0, members: [] };
+		for (const slot of members) {
+			const snapshot = speciesSnapshot(generation, slot.speciesId);
+			if (!snapshot) continue;
+			let multiplier = 1;
+			for (const defending of snapshot.types) {
+				multiplier *= typeEffectiveness(generation, type, defending);
+			}
+			entry.members.push({ name: slot.name, multiplier });
+			if (multiplier === 0) entry.immune += 1;
+			else if (multiplier > 1) entry.weak += 1;
+			else if (multiplier < 1) entry.resist += 1;
+		}
+		return entry;
+	});
+}
+
+export interface OffensiveCoverageEntry {
+	type: string;
+	superEffective: number;
+	neutral: number;
+	resisted: number;
+	immune: number;
+	/** At least one damaging move hits this type super effectively. */
+	covered: boolean;
+}
+
+/** How the team's damaging moves fare against each defending type. */
+export function offensiveCoverage(
+	generation: number,
+	slots: (TeamSlot | null)[]
+): OffensiveCoverageEntry[] {
+	const moves: TeamMove[] = [];
+	for (const slot of filledSlots(slots)) {
+		for (const moveId of slot.moves) {
+			const move = getMove(generation, moveId);
+			if (!move || move.power <= 0 || move.category === 'Status') continue;
+			if (!typeList(generation).includes(move.type)) continue;
+			moves.push(move);
+		}
+	}
+	return typeList(generation).map((type) => {
+		const entry: OffensiveCoverageEntry = {
+			type,
+			superEffective: 0,
+			neutral: 0,
+			resisted: 0,
+			immune: 0,
+			covered: false
+		};
+		for (const move of moves) {
+			const multiplier = typeEffectiveness(generation, move.type, type);
+			if (multiplier === 0) entry.immune += 1;
+			else if (multiplier > 1) entry.superEffective += 1;
+			else if (multiplier < 1) entry.resisted += 1;
+			else entry.neutral += 1;
+		}
+		entry.covered = entry.superEffective > 0;
+		return entry;
+	});
+}
+
+/** Attacking types that hit at least `threshold` team members super effectively. */
+export function weakTypes(
+	generation: number,
+	slots: (TeamSlot | null)[],
+	threshold = 3
+): DefensiveProfileEntry[] {
+	return defensiveProfile(generation, slots)
+		.filter((entry) => entry.weak >= threshold)
+		.sort((a, b) => b.weak - a.weak);
+}
+
+/** Defending types that no damaging team move hits super effectively. */
+export function uncoveredTypes(
+	generation: number,
+	slots: (TeamSlot | null)[]
+): string[] {
+	return offensiveCoverage(generation, slots)
+		.filter((entry) => !entry.covered)
+		.map((entry) => entry.type);
+}
+
+/** Drops options that are not legal in a generation (used after a gen change or import). */
+export function sanitizeSlot(generation: number, slot: TeamSlot | null): TeamSlot | null {
+	if (!slot) return null;
+	const species = findSpeciesForGeneration(generation, slot.speciesId);
+	if (!species) return null;
+	const abilities = abilityOptions(generation, slot.speciesId);
+	const genders = genderOptions(generation, slot.speciesId);
+	const cleaned: TeamSlot = {
+		speciesId: slot.speciesId,
+		dex: species.dex,
+		name: species.name,
+		sprite: species.sprite,
+		moves: slot.moves.filter((moveId) => isMoveLegal(generation, slot.speciesId, moveId)).slice(0, 4)
+	};
+	if (slot.ability && abilities.includes(slot.ability)) cleaned.ability = slot.ability;
+	if (slot.gender && genders.includes(slot.gender)) cleaned.gender = slot.gender;
+	if (slot.item && isItemLegal(generation, slot.item)) cleaned.item = slot.item;
+	return cleaned;
+}

@@ -1,0 +1,264 @@
+import { describe, expect, it } from 'vitest';
+import type { TeamSlot } from '../types';
+import { exportShowdownTeam, parseShowdownTeam } from './showdown';
+import { teamGenerationLabel, teamSpriteDir, teamSpriteUrl } from './team-meta';
+import {
+	abilityOptions,
+	baseStatTotal,
+	defensiveProfile,
+	findSpeciesForGeneration,
+	genderOptions,
+	getItemName,
+	getMove,
+	isItemLegal,
+	isMoveLegal,
+	itemsForGeneration,
+	legalMoves,
+	offensiveCoverage,
+	sanitizeSlot,
+	searchTeamSpecies,
+	speciesPool,
+	speciesSnapshot,
+	statRows,
+	typeEffectiveness,
+	typeList,
+	uncoveredTypes,
+	weakTypes
+} from './team';
+
+function slot(speciesId: string, moves: string[] = []): TeamSlot {
+	const species = findSpeciesForGeneration(9, speciesId) ?? findSpeciesForGeneration(1, speciesId);
+	return {
+		speciesId,
+		dex: species?.dex ?? 0,
+		name: species?.name ?? speciesId,
+		sprite: species?.sprite ?? speciesId,
+		moves
+	};
+}
+
+describe('team species pool', () => {
+	it('limits earlier generations to their national dex', () => {
+		const gen1 = speciesPool(1).map((species) => species.id);
+		expect(gen1).toContain('bulbasaur');
+		expect(gen1).toContain('mew');
+		expect(gen1).not.toContain('chikorita');
+		expect(gen1).toHaveLength(151);
+
+		const gen2 = speciesPool(2).map((species) => species.id);
+		expect(gen2).toContain('chikorita');
+		expect(gen2).not.toContain('treecko');
+	});
+
+	it('uses the SwSh/SV roster for recent generations', () => {
+		// Pidgeot is missing from Sword/Shield and Scarlet/Violet.
+		expect(findSpeciesForGeneration(8, 'pidgeot')).toBeUndefined();
+		expect(findSpeciesForGeneration(9, 'pidgeot')).toBeUndefined();
+		expect(findSpeciesForGeneration(8, 'corviknight')).toBeDefined();
+		expect(findSpeciesForGeneration(9, 'miraidon')).toBeDefined();
+	});
+
+	it('includes real formes but not cosmetic or battle-only ones', () => {
+		expect(findSpeciesForGeneration(4, 'rotomwash')).toBeDefined();
+		expect(findSpeciesForGeneration(9, 'samurotthisui')).toBeDefined();
+		expect(findSpeciesForGeneration(3, 'deoxysattack')).toBeDefined();
+		expect(findSpeciesForGeneration(6, 'charizardmegax')).toBeUndefined();
+	});
+
+	it('searches names and dex numbers within the pool', () => {
+		expect(searchTeamSpecies(1, 'char')[0].id).toBe('charmander');
+		expect(searchTeamSpecies(1, '150')[0].id).toBe('mewtwo');
+		expect(searchTeamSpecies(1, 'chikorita')).toHaveLength(0);
+	});
+});
+
+describe('generation-accurate species data', () => {
+	it('changes types between generations', () => {
+		expect(speciesSnapshot(1, 'magnemite')?.types).toEqual(['Electric']);
+		expect(speciesSnapshot(2, 'magnemite')?.types).toEqual(['Electric', 'Steel']);
+		expect(speciesSnapshot(5, 'clefairy')?.types).toEqual(['Normal']);
+		expect(speciesSnapshot(6, 'clefairy')?.types).toEqual(['Fairy']);
+	});
+
+	it('shows Gen 1 as one Special stat and later gens as Sp. Atk/Sp. Def', () => {
+		const gen1 = statRows(1, 'mewtwo');
+		expect(gen1.find((stat) => stat.key === 'spc')?.value).toBe(154);
+		expect(gen1.some((stat) => stat.key === 'spa')).toBe(false);
+
+		const gen6 = statRows(6, 'mewtwo');
+		expect(gen6.find((stat) => stat.key === 'spa')?.value).toBe(154);
+		expect(gen6.find((stat) => stat.key === 'spd')?.value).toBe(90);
+	});
+
+	it('limits abilities to the generation', () => {
+		expect(abilityOptions(1, 'bulbasaur')).toEqual([]);
+		expect(abilityOptions(3, 'magnemite')).not.toContain('Analytic');
+		expect(abilityOptions(5, 'magnemite')).toContain('Analytic');
+	});
+
+	it('limits gender options to what the species can be', () => {
+		expect(genderOptions(1, 'pikachu')).toEqual([]);
+		expect(genderOptions(9, 'magnemite')).toEqual([]);
+		expect(genderOptions(9, 'salazzle')).toEqual(['female']);
+		expect(genderOptions(9, 'gallade')).toEqual(['male']);
+		expect(genderOptions(9, 'pikachu')).toEqual(['male', 'female']);
+	});
+
+	it('computes base stat totals from the generation snapshot', () => {
+		expect(baseStatTotal(1, 'mewtwo')).toBe(106 + 110 + 90 + 154 + 130);
+		expect(baseStatTotal(6, 'mewtwo')).toBe(106 + 110 + 90 + 154 + 90 + 130);
+	});
+});
+
+describe('generation-accurate moves', () => {
+	it('uses per-generation move data', () => {
+		expect(getMove(3, 'leechlife')?.power).toBe(20);
+		expect(getMove(7, 'leechlife')?.power).toBe(80);
+		expect(getMove(1, 'bite')?.type).toBe('Normal');
+		expect(getMove(2, 'bite')?.type).toBe('Dark');
+	});
+
+	it('restricts moves to the species learnset and the generation', () => {
+		expect(isMoveLegal(1, 'bulbasaur', 'tackle')).toBe(true);
+		expect(isMoveLegal(1, 'bulbasaur', 'gigadrain')).toBe(false);
+		expect(isMoveLegal(9, 'bulbasaur', 'gigadrain')).toBe(true);
+		// Bide was a Gen 1/2 TM and a Virtual Console transfer, but not Gen 3–6.
+		expect(isMoveLegal(1, 'bulbasaur', 'bide')).toBe(true);
+		expect(isMoveLegal(4, 'bulbasaur', 'bide')).toBe(false);
+		expect(isMoveLegal(7, 'bulbasaur', 'bide')).toBe(true);
+		// Pursuit was removed from the games in Gen 8.
+		expect(isMoveLegal(7, 'absol', 'pursuit')).toBe(true);
+		expect(isMoveLegal(8, 'absol', 'pursuit')).toBe(false);
+	});
+
+	it('lists legal moves alphabetically', () => {
+		const moves = legalMoves(9, 'bulbasaur');
+		expect(moves.length).toBeGreaterThan(50);
+		const names = moves.map((move) => move.name);
+		expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b)));
+	});
+});
+
+describe('items', () => {
+	it('has no held items in Gen 1 and gen-accurate items later', () => {
+		expect(itemsForGeneration(1)).toHaveLength(0);
+		expect(isItemLegal(2, 'leftovers')).toBe(true);
+		expect(getItemName('leftovers')).toBe('Leftovers');
+		expect(isItemLegal(6, 'charizarditex')).toBe(true);
+		expect(isItemLegal(8, 'charizarditex')).toBe(false);
+		expect(isItemLegal(8, 'heavydutyboots')).toBe(true);
+	});
+});
+
+describe('type charts', () => {
+	it('applies the Gen 1 Ghost/Psychic quirk and the Fairy cutoff', () => {
+		expect(typeEffectiveness(1, 'Ghost', 'Psychic')).toBe(0);
+		expect(typeEffectiveness(2, 'Ghost', 'Psychic')).toBe(2);
+		expect(typeList(5)).not.toContain('Fairy');
+		expect(typeList(6)).toContain('Fairy');
+		expect(typeEffectiveness(6, 'Fairy', 'Dragon')).toBe(2);
+	});
+});
+
+describe('generation sprites', () => {
+	it('uses in-game sprites for Gens 1–5, dex renders for 6–7 and HOME for 8–9', () => {
+		expect(teamSpriteDir(1)).toBe('gen1');
+		expect(teamSpriteDir(5)).toBe('gen5');
+		expect(teamSpriteDir(6)).toBe('dex');
+		expect(teamSpriteDir(7)).toBe('dex');
+		expect(teamSpriteDir(8)).toBe('home-centered');
+		expect(teamSpriteDir(9)).toBe('home-centered');
+		expect(teamSpriteUrl(3, 'pikachu')).toBe(
+			'https://play.pokemonshowdown.com/sprites/gen3/pikachu.png'
+		);
+		expect(teamSpriteUrl(9, 'rotom-wash')).toContain('/home-centered/rotom-wash.png');
+	});
+
+	it('labels generations with their region', () => {
+		expect(teamGenerationLabel(1)).toBe('Gen 1 · Kanto');
+		expect(teamGenerationLabel(9)).toBe('Gen 9 · Paldea');
+	});
+});
+
+describe('team analysis', () => {
+	it('summarises defensive weaknesses and resistances', () => {
+		const profile = defensiveProfile(1, [slot('charmander'), slot('squirtle'), null]);
+		const water = profile.find((entry) => entry.type === 'Water');
+		const grass = profile.find((entry) => entry.type === 'Grass');
+		expect(water?.weak).toBe(1);
+		expect(grass?.resist).toBe(1);
+		expect(weakTypes(1, [slot('charmander'), slot('squirtle')], 2)).toHaveLength(0);
+	});
+
+	it('summarises offensive coverage from damaging moves', () => {
+		const coverage = offensiveCoverage(1, [slot('charmander', ['ember'])]);
+		expect(coverage.find((entry) => entry.type === 'Grass')?.covered).toBe(true);
+		expect(coverage.find((entry) => entry.type === 'Water')?.covered).toBe(false);
+		expect(uncoveredTypes(1, [slot('charmander', ['ember'])])).toContain('Water');
+	});
+
+	it('sanitizes slots after a generation change', () => {
+		const cleaned = sanitizeSlot(1, {
+			...slot('garchomp', ['earthquake']),
+			ability: 'Rough Skin',
+			item: 'lifeorb'
+		});
+		expect(cleaned).toBeNull();
+
+		const kept = sanitizeSlot(6, {
+			...slot('garchomp', ['earthquake']),
+			ability: 'Rough Skin',
+			item: 'lifeorb'
+		});
+		expect(kept?.moves).toEqual(['earthquake']);
+		expect(kept?.ability).toBe('Rough Skin');
+	});
+});
+
+describe('Showdown text import/export', () => {
+	const text = `Charizard @ Charizardite X
+Ability: Blaze
+- Flamethrower
+- Dragon Claw
+- Roost
+- Earthquake
+
+Pikachu (M) @ Light Ball
+Ability: Static
+- Thunderbolt
+- Surf`;
+
+	it('parses species, item, ability, gender and moves', () => {
+		const { slots, errors } = parseShowdownTeam(6, text);
+		expect(errors).toEqual([]);
+		expect(slots[0]).toMatchObject({
+			speciesId: 'charizard',
+			item: 'charizarditex',
+			ability: 'Blaze',
+			moves: ['flamethrower', 'dragonclaw', 'roost', 'earthquake']
+		});
+		expect(slots[1]).toMatchObject({ speciesId: 'pikachu', gender: 'male', item: 'lightball' });
+		expect(slots[2]).toBeNull();
+	});
+
+	it('reports illegal options instead of importing them', () => {
+		const { slots, errors } = parseShowdownTeam(
+			1,
+			'Bulbasaur @ Leftovers\nAbility: Chlorophyll\n- Flamethrower'
+		);
+		expect(slots[0]?.item).toBeUndefined();
+		expect(slots[0]?.ability).toBeUndefined();
+		expect(slots[0]?.moves).toEqual([]);
+		expect(errors).toHaveLength(2);
+	});
+
+	it('round-trips a team through export and re-import', () => {
+		const { slots } = parseShowdownTeam(6, text);
+		const exported = exportShowdownTeam(6, slots);
+		const reimported = parseShowdownTeam(6, exported);
+		expect(reimported.errors).toEqual([]);
+		expect(reimported.slots[0]?.speciesId).toBe('charizard');
+		expect(reimported.slots[0]?.moves).toEqual(slots[0]?.moves);
+		expect(reimported.slots[1]?.gender).toBe('male');
+	});
+});

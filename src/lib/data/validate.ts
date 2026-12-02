@@ -12,6 +12,8 @@ import type {
 	OakSection,
 	OakStatus,
 	Reference,
+	Team,
+	TeamSlot,
 	UnownDex,
 	UnownSection
 } from '../types';
@@ -41,7 +43,8 @@ export function normalizeAppData(raw: unknown): AppData {
 			: [],
 		changelog: Array.isArray(obj.changelog)
 			? obj.changelog.map((entry) => normalizeChangelogEntry(entry))
-			: []
+			: [],
+		teams: Array.isArray(obj.teams) ? obj.teams.map((entry) => normalizeTeam(entry)) : []
 	};
 }
 
@@ -203,6 +206,55 @@ function normalizeUnownSection(raw: unknown, seenForms: Set<string>): UnownSecti
 			seenForms.add(form);
 			return [{ id: str(entry.id) ?? uid(), form, caught: entry.caught === true }];
 		})
+	};
+}
+
+function normalizeTeam(raw: unknown): Team {
+	const obj = isRecord(raw) ? raw : {};
+	const now = new Date().toISOString();
+	const generation = num(obj.generation);
+	const slots = Array.isArray(obj.slots) ? obj.slots.slice(0, 6).map(normalizeTeamSlot) : [];
+	while (slots.length < 6) slots.push(null);
+	const gameIds: string[] = [];
+	if (Array.isArray(obj.gameIds)) {
+		for (const value of obj.gameIds) {
+			if (typeof value === 'string' && value && !gameIds.includes(value)) gameIds.push(value);
+		}
+	}
+	return {
+		id: str(obj.id) ?? uid(),
+		title: str(obj.title) ?? 'Untitled team',
+		generation:
+			generation === null ? 1 : Math.min(9, Math.max(1, Math.round(generation))),
+		notes: str(obj.notes),
+		slots,
+		gameIds,
+		createdAt: str(obj.createdAt) ?? now,
+		updatedAt: str(obj.updatedAt) ?? now
+	};
+}
+
+function normalizeTeamSlot(raw: unknown): TeamSlot | null {
+	if (!isRecord(raw)) return null;
+	const speciesId = str(raw.speciesId);
+	if (!speciesId) return null;
+	const moves: string[] = [];
+	if (Array.isArray(raw.moves)) {
+		for (const value of raw.moves) {
+			if (typeof value === 'string' && value && !moves.includes(value)) moves.push(value);
+			if (moves.length === 4) break;
+		}
+	}
+	const gender = raw.gender;
+	return {
+		speciesId,
+		dex: Math.max(0, Math.round(num(raw.dex) ?? 0)),
+		name: str(raw.name) ?? speciesId,
+		sprite: str(raw.sprite) ?? speciesId,
+		ability: str(raw.ability),
+		gender: gender === 'male' || gender === 'female' || gender === 'genderless' ? gender : undefined,
+		item: str(raw.item),
+		moves
 	};
 }
 

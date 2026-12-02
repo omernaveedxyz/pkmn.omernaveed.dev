@@ -11,6 +11,7 @@
 	import ProgressBar from '#lib/components/ProgressBar.svelte';
 	import ReferenceForm from '#lib/components/ReferenceForm.svelte';
 	import ReferenceList from '#lib/components/ReferenceList.svelte';
+	import TeamGameCard from '#lib/components/TeamGameCard.svelte';
 	import { gameCounts, gamePlaytime, percentOf } from '#lib/data/completion';
 	import { formatPlaytime } from '#lib/data/dates';
 	import { tracker } from '#lib/data/store.svelte';
@@ -171,6 +172,8 @@
 		</div>
 
 		<MemoriesPanel {game} genId={generation.id} />
+
+		<TeamGameCard gameId={game.id} />
 
 		<div class="{card} p-5">
 			<h2 class="text-sm font-bold tracking-widest text-slate-500 uppercase dark:text-slate-400">

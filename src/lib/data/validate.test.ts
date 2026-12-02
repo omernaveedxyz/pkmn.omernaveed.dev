@@ -26,8 +26,9 @@ describe('normalizeAppData', () => {
 		});
 
 		const game = data.generations[0].games[0];
-		expect(data.schemaVersion).toBe(4);
+		expect(data.schemaVersion).toBe(5);
 		expect(data.rules).toBe('');
+		expect(data.teams).toEqual([]);
 		expect(game.role).toBe('Traditional playthrough');
 		expect(game.checklist[0].state).toBe('done');
 		expect(game.checklist[0].id).toBeTruthy();
@@ -190,5 +191,48 @@ describe('normalizeAppData', () => {
 	it('leaves oak absent when the tracker was never enabled', () => {
 		const data = normalizeAppData({ generations: [{}], changelog: [] });
 		expect(data.generations[0].oak).toBeUndefined();
+	});
+
+	it('normalizes saved teams and their slots', () => {
+		const data = normalizeAppData({
+			generations: [],
+			changelog: [],
+			teams: [
+				{
+					title: 'Kanto run',
+					generation: 1,
+					gameIds: ['a', 'a', 'b', 5],
+					slots: [
+						{
+							speciesId: 'pikachu',
+							dex: 25,
+							name: 'Pikachu',
+							sprite: 'pikachu',
+							ability: 'Static',
+							gender: 'male',
+							item: 'lightball',
+							moves: ['thunderbolt', 'surf', 'thunderbolt', 'quickattack', 'irontail']
+						},
+						{ name: 'no species' }
+					]
+				},
+				{ generation: 42 }
+			]
+		});
+
+		const [team, fallback] = data.teams;
+		expect(team.slots).toHaveLength(6);
+		expect(team.slots[0]).toMatchObject({
+			speciesId: 'pikachu',
+			ability: 'Static',
+			gender: 'male',
+			item: 'lightball',
+			moves: ['thunderbolt', 'surf', 'quickattack', 'irontail']
+		});
+		expect(team.slots[1]).toBeNull();
+		expect(team.gameIds).toEqual(['a', 'b']);
+		expect(fallback.generation).toBe(9);
+		expect(fallback.title).toBe('Untitled team');
+		expect(fallback.slots.every((slot) => slot === null)).toBe(true);
 	});
 });

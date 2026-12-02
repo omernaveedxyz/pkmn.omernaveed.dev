@@ -599,7 +599,8 @@ async function main() {
 		schemaVersion: SCHEMA_VERSION,
 		rules,
 		generations: [generation],
-		changelog
+		changelog,
+		teams: []
 	};
 
 	// Write a links template if one does not exist yet.

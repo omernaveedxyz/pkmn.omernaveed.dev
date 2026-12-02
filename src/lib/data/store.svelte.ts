@@ -10,8 +10,10 @@ import type {
 	OakEntry,
 	OakSection,
 	OakStatus,
-	UnownSection,
-	Reference
+	Reference,
+	Team,
+	TeamSlot,
+	UnownSection
 } from '../types';
 import { displayState, gameCounts, generationCounts, overallCounts } from './completion';
 import {
@@ -28,6 +30,7 @@ import {
 	createGeneration,
 	createItem,
 	createReference,
+	createTeam,
 	emptyData,
 	exampleData
 } from './defaults';
@@ -401,7 +404,11 @@ class TrackerStore {
 				...game.memories.map((memory) => memory.id),
 				...(game.icon?.kind === 'media' ? [game.icon.value] : [])
 			]) ?? [];
+		const gameIds = new Set(generation?.games.map((game) => game.id) ?? []);
 		this.data.generations = this.data.generations.filter((candidate) => candidate.id !== id);
+		for (const team of this.data.teams) {
+			team.gameIds = team.gameIds.filter((gameId) => !gameIds.has(gameId));
+		}
 		this.save();
 		void deleteImages(imageIds);
 	}
@@ -480,6 +487,9 @@ class TrackerStore {
 			...(game?.icon?.kind === 'media' ? [game.icon.value] : [])
 		];
 		generation.games = generation.games.filter((candidate) => candidate.id !== gameId);
+		for (const team of this.data.teams) {
+			team.gameIds = team.gameIds.filter((id) => id !== gameId);
+		}
 		this.save();
 		void deleteImages(imageIds);
 	}
@@ -493,6 +503,120 @@ class TrackerStore {
 		const moved = moveEntry(sorted, index, direction);
 		moved.forEach((game, position) => (game.order = position + 1));
 		generation.games = moved;
+		this.save();
+	}
+
+	// ------------------------------------------------------------------- teams
+
+	getTeam(id: string): Team | undefined {
+		return this.data.teams.find((team) => team.id === id);
+	}
+
+	/** Most recently edited first. */
+	teamsSorted(): Team[] {
+		return [...this.data.teams].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+	}
+
+	teamsForGame(gameId: string): Team[] {
+		return this.teamsSorted().filter((team) => team.gameIds.includes(gameId));
+	}
+
+	/** Teams whose built-for generation matches a generation number. */
+	teamsForGeneration(number: number): Team[] {
+		return this.teamsSorted().filter((team) => team.generation === number);
+	}
+
+	addTeam(input: { title?: string; generation?: number } = {}): Team {
+		const team = createTeam({
+			title: input.title?.trim() || 'New team',
+			generation: input.generation
+		});
+		this.data.teams.push(team);
+		this.save();
+		return team;
+	}
+
+	updateTeam(id: string, patch: Partial<Pick<Team, 'title' | 'generation' | 'notes'>>): void {
+		const team = this.getTeam(id);
+		if (!team) return;
+		Object.assign(team, patch);
+		team.updatedAt = new Date().toISOString();
+		this.save();
+	}
+
+	deleteTeam(id: string): void {
+		this.data.teams = this.data.teams.filter((team) => team.id !== id);
+		this.save();
+	}
+
+	duplicateTeam(id: string): Team | null {
+		const source = this.getTeam(id);
+		if (!source) return null;
+		const copy = createTeam({
+			title: `${source.title} (copy)`,
+			generation: source.generation,
+			notes: source.notes,
+			slots: source.slots.map((slot) =>
+				slot ? { ...slot, moves: [...slot.moves] } : null
+			),
+			gameIds: [...source.gameIds]
+		});
+		this.data.teams.push(copy);
+		this.save();
+		return copy;
+	}
+
+	setTeamSlot(teamId: string, index: number, slot: TeamSlot | null): void {
+		const team = this.getTeam(teamId);
+		if (!team || index < 0 || index > 5) return;
+		team.slots[index] = slot;
+		team.updatedAt = new Date().toISOString();
+		this.save();
+	}
+
+	/** Changes the built-for generation and the slots in one save (used after sanitizing). */
+	setTeamGeneration(teamId: string, generation: number, slots: (TeamSlot | null)[]): void {
+		const team = this.getTeam(teamId);
+		if (!team) return;
+		team.generation = generation;
+		team.slots = slots;
+		team.updatedAt = new Date().toISOString();
+		this.save();
+	}
+
+	/** Replaces every slot in one save (Showdown import). */
+	setTeamSlots(teamId: string, slots: (TeamSlot | null)[]): void {
+		const team = this.getTeam(teamId);
+		if (!team) return;
+		team.slots = slots;
+		team.updatedAt = new Date().toISOString();
+		this.save();
+	}
+
+	updateTeamSlot(teamId: string, index: number, patch: Partial<TeamSlot>): void {
+		const team = this.getTeam(teamId);
+		const slot = team?.slots[index];
+		if (!team || !slot) return;
+		Object.assign(slot, patch);
+		team.updatedAt = new Date().toISOString();
+		this.save();
+	}
+
+	setTeamGames(teamId: string, gameIds: string[]): void {
+		const team = this.getTeam(teamId);
+		if (!team) return;
+		team.gameIds = [...new Set(gameIds.filter(Boolean))];
+		team.updatedAt = new Date().toISOString();
+		this.save();
+	}
+
+	toggleTeamGame(teamId: string, gameId: string): void {
+		const team = this.getTeam(teamId);
+		if (!team) return;
+		team.gameIds = team.gameIds.includes(gameId)
+			? team.gameIds.filter((id) => id !== gameId)
+			: [...team.gameIds, gameId];
+		team.updatedAt = new Date().toISOString();
 		this.save();
 	}
 

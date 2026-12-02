@@ -163,6 +163,7 @@ describe('nextUp', () => {
 			schemaVersion: 1,
 			rules: '',
 			changelog: [],
+			teams: [],
 			generations: [
 				{ id: 'g2', number: 2, name: 'Gen 2', hardware: [], notes: [], references: [], games: [later] },
 				{

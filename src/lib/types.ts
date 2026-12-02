@@ -138,12 +138,51 @@ export interface ChangelogEntry {
 	unownSectionId?: string;
 }
 
+export type TeamGender = 'male' | 'female' | 'genderless';
+
+/**
+ * One Pokémon on a team. `dex`, `name` and `sprite` are denormalized from the
+ * bundled team data so light views (lists, game cards) do not need the full
+ * dataset; they are refreshed whenever a species is picked.
+ */
+export interface TeamSlot {
+	/** Pokémon Showdown species id, including the forme (`rotomwash`). */
+	speciesId: string;
+	dex: number;
+	name: string;
+	/** Showdown sprite file name (`rotom-wash`). */
+	sprite: string;
+	ability?: string;
+	gender?: TeamGender;
+	item?: string;
+	/** Up to four move ids. */
+	moves: string[];
+}
+
+/** A saved team of up to six Pokémon, built for one game generation. */
+export interface Team {
+	id: string;
+	title: string;
+	/** Game generation the team is built for (1–9). */
+	generation: number;
+	notes?: string;
+	/** Always six entries; `null` is an empty slot. */
+	slots: (TeamSlot | null)[];
+	/** Games this team is assigned to (may be several). */
+	gameIds: string[];
+	/** ISO timestamps. */
+	createdAt: string;
+	updatedAt: string;
+}
+
 export interface AppData {
 	schemaVersion: number;
 	/** Markdown — the personal challenge definition rendered on /about. */
 	rules: string;
 	generations: Generation[];
 	changelog: ChangelogEntry[];
+	/** Optional team-builder data; independent of the tracking pages. */
+	teams: Team[];
 }
 
-export const SCHEMA_VERSION = 4;
+export const SCHEMA_VERSION = 5;

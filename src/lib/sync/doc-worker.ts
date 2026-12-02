@@ -1,4 +1,5 @@
 import { emptyData } from '#lib/data/defaults';
+import { normalizeAppData } from '#lib/data/validate';
 import type { AppData } from '#lib/types';
 import {
 	createTrackerDoc,
@@ -33,6 +34,15 @@ let mergedSinceAck = false;
 
 function reply(message: DataResponse): void {
 	scope.postMessage(message);
+}
+
+/**
+ * Fills in fields added by newer schema versions (for example `teams`) when a
+ * document from an older version is loaded or merged, so every device ends up
+ * with the complete shape and the extra fields get persisted.
+ */
+function normalizeDoc(current: TrackerDoc): TrackerDoc {
+	return updateTrackerDoc(current, normalizeAppData(trackerData(current)));
 }
 
 function dataResponse(id: number | null, local: boolean): DataResponse {
@@ -72,7 +82,7 @@ function setupChannel(): void {
 	channel.onmessage = (event) => {
 		if (!doc) return;
 		try {
-			doc = mergeTrackerDocs(doc, decodeTrackerDoc(event.data as Uint8Array));
+			doc = normalizeDoc(mergeTrackerDocs(doc, decodeTrackerDoc(event.data as Uint8Array)));
 			updatedAt = Date.now();
 			mergedSinceAck = true;
 			schedulePersist();
@@ -89,7 +99,7 @@ async function handleInit(request: Extract<DocWorkerRequest, { type: 'init' }>):
 	const localData: AppData | null = request.data;
 
 	if (stored && localData && request.updatedAt < stored.updatedAt) {
-		doc = decodeTrackerDoc(stored.bytes);
+		doc = normalizeDoc(decodeTrackerDoc(stored.bytes));
 		updatedAt = stored.updatedAt;
 	} else if (localData) {
 		doc = stored
@@ -105,6 +115,8 @@ async function handleInit(request: Extract<DocWorkerRequest, { type: 'init' }>):
 		schedulePersist();
 	}
 
+	doc = normalizeDoc(doc);
+	schedulePersist();
 	reply(dataResponse(request.id, false));
 }
 
@@ -127,7 +139,7 @@ function handleUpdate(request: Extract<DocWorkerRequest, { type: 'update' }>): v
 }
 
 function handleMerge(request: Extract<DocWorkerRequest, { type: 'merge' }>): void {
-	doc = mergeTrackerDocs(doc!, decodeTrackerDoc(request.bytes));
+	doc = normalizeDoc(mergeTrackerDocs(doc!, decodeTrackerDoc(request.bytes)));
 	mergedSinceAck = true;
 	updatedAt = Date.now();
 	schedulePersist();
@@ -136,7 +148,7 @@ function handleMerge(request: Extract<DocWorkerRequest, { type: 'merge' }>): voi
 }
 
 function handleReplace(request: Extract<DocWorkerRequest, { type: 'replace' }>): void {
-	doc = decodeTrackerDoc(request.bytes);
+	doc = normalizeDoc(decodeTrackerDoc(request.bytes));
 	mergedSinceAck = true;
 	updatedAt = Date.now();
 	schedulePersist();

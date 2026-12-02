@@ -4,14 +4,15 @@ import type {
 	ChangelogEntry,
 	Game,
 	Generation,
-	Reference
+	Reference,
+	Team
 } from '../types';
 import { SCHEMA_VERSION } from '../types';
 import { todayISO } from './dates';
 import { uid } from './ids';
 
 export function emptyData(): AppData {
-	return { schemaVersion: SCHEMA_VERSION, rules: '', generations: [], changelog: [] };
+	return { schemaVersion: SCHEMA_VERSION, rules: '', generations: [], changelog: [], teams: [] };
 }
 
 export function createGeneration(partial: Partial<Generation> = {}): Generation {
@@ -211,6 +212,21 @@ export function exampleData(): AppData {
 				date: today,
 				text: 'Loaded the example template. Delete it when you are ready to start your own journey.'
 			}
-		]
+		],
+		teams: []
+	};
+}
+
+export function createTeam(partial: Partial<Team> = {}): Team {
+	const now = new Date().toISOString();
+	return {
+		id: uid(),
+		title: 'New team',
+		generation: 1,
+		slots: Array.from({ length: 6 }, () => null),
+		gameIds: [],
+		createdAt: now,
+		updatedAt: now,
+		...partial
 	};
 }

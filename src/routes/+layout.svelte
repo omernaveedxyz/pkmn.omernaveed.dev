@@ -12,6 +12,7 @@
 		Moon,
 		PencilLine,
 		Settings,
+		Swords,
 		Sun
 	} from '@lucide/svelte';
 	import ConfirmHost from '#lib/components/ConfirmHost.svelte';
@@ -85,6 +86,7 @@
 
 	const nav = [
 		{ href: '/', label: 'Dashboard', icon: LayoutDashboard },
+		{ href: '/teams', label: 'Teams', icon: Swords },
 		{ href: '/changelog', label: 'Changelog', icon: History },
 		{ href: '/about', label: 'About', icon: BookOpen }
 	];
