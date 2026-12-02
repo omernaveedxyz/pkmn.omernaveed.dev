@@ -536,7 +536,8 @@ class TrackerStore {
 		return team;
 	}
 
-	updateTeam(id: string, patch: Partial<Pick<Team, 'title' | 'generation' | 'notes'>>): void {
+	/** Changes the title or notes only; use {@link setTeamGeneration} for the generation. */
+	updateTeam(id: string, patch: Partial<Pick<Team, 'title' | 'notes'>>): void {
 		const team = this.getTeam(id);
 		if (!team) return;
 		Object.assign(team, patch);

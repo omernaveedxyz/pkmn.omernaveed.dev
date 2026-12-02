@@ -7,7 +7,7 @@ import rawTypes from './team/types.json';
 
 /**
  * Bundled, generation-accurate team-builder data. Generated from the Pokémon
- * Showdown data layer by `scripts/build-team-data.mjs`; see that file for the
+ * Showdown data layer by `scripts/build-team-data.ts`; see that file for the
  * schema and the availability rules.
  */
 export interface TeamSpeciesSnapshot {
@@ -15,8 +15,6 @@ export interface TeamSpeciesSnapshot {
 	/** [hp, atk, def, spa, spd, spe] */
 	stats: number[];
 	abilities: string[];
-	/** Female ratio (0–1); `null` for genderless species. */
-	gender: number | null;
 }
 
 export interface TeamSpecies {

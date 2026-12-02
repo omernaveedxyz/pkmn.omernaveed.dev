@@ -47,7 +47,9 @@
 	function setMove(position: number, moveId: string) {
 		if (!slot) return;
 		const moves = [...slot.moves];
-		moves[position] = moveId;
+		// Append when the picker targets a trailing empty row instead of leaving
+		// a hole that the stored slot would silently drop on the next load.
+		moves[Math.min(position, moves.length)] = moveId;
 		onchange({ moves });
 	}
 
@@ -227,7 +229,7 @@
 								<X class="size-3.5" />
 							</button>
 						</div>
-					{:else}
+					{:else if position === slot.moves.length}
 						<button
 							type="button"
 							onclick={() => (moveDialog = position)}

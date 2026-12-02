@@ -67,7 +67,7 @@
 		{/if}
 	</a>
 
-	<div class="absolute top-3 right-3 flex items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
+	<div class="absolute top-3 right-3 flex items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100">
 		<button type="button" class={teamIconButton} title="Duplicate team" onclick={onduplicate}>
 			<Copy class="size-4" />
 		</button>

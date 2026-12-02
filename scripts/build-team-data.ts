@@ -4,8 +4,8 @@
  *   pnpm build:team-data
  *
  * The source is the Pokémon Showdown data layer (`@pkmn/dex` + `@pkmn/data`),
- * which already models per-generation types, base stats, abilities, gender
- * rates, learnsets, items and type charts. Those packages stay dev-only — this
+ * which already models per-generation types, base stats, abilities, learnsets,
+ * items and type charts. Those packages stay dev-only — this
  * script flattens them into small JSON files the app imports at runtime.
  *
  * Availability follows Showdown's `isNonstandard` flag, so Gen 8/9 teams are
@@ -26,7 +26,6 @@ interface SpeciesSnapshot {
 	types: string[];
 	stats: number[];
 	abilities: string[];
-	gender: number | null;
 }
 
 interface SpeciesEntry {
@@ -92,14 +91,6 @@ function abilitiesArray(species: any, gen: number): string[] {
 		if (ability) slots.push(ability);
 	}
 	return slots;
-}
-
-function genderFemaleRatio(species: any, gen: number): number | null {
-	// Genders were introduced in Gen 2; Gen 1 has no gender field. PS marks
-	// genderless species with `gender === 'N'` and a {M:0,F:0} ratio.
-	if (gen < 2 || species.gender === 'N') return null;
-	const ratio = species.genderRatio;
-	return ratio ? ratio.F : null;
 }
 
 /** Types present in each generation's battle system. */
@@ -178,7 +169,7 @@ async function build(): Promise<void> {
 	for (const gen of GENS) {
 		const dex = Dex.forGen(gen);
 
-		// ---- species snapshots (gen-accurate stats/types/abilities/gender)
+		// ---- species snapshots (gen-accurate stats/types/abilities)
 		for (const species of dex.species.all()) {
 			if (!isTeamForm(species)) continue;
 			let entry = speciesById.get(species.id);
@@ -197,8 +188,7 @@ async function build(): Promise<void> {
 			entry.gens[gen] = {
 				types: [...species.types],
 				stats: statsArray(species),
-				abilities: abilitiesArray(species, gen),
-				gender: genderFemaleRatio(species, gen)
+				abilities: abilitiesArray(species, gen)
 			};
 		}
 
