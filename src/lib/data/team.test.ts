@@ -16,6 +16,8 @@ import {
 	findSpeciesForGeneration,
 	getItemName,
 	getMove,
+	hiddenPowerPowerRange,
+	hiddenPowerTypes,
 	isItemLegal,
 	isMoveAvailable,
 	isMoveLegal,
@@ -25,6 +27,7 @@ import {
 	offensiveMovesForType,
 	sanitizeSlot,
 	searchTeamSpecies,
+	slotMove,
 	speciesPool,
 	speciesSnapshot,
 	statRows,
@@ -160,6 +163,65 @@ describe('generation-accurate moves', () => {
 		expect(moves.some((move) => move.id === 'synthesis')).toBe(true);
 		expect(isMoveAvailable(2, 'surf')).toBe(true);
 		expect(isMoveAvailable(2, 'moonblast')).toBe(false);
+	});
+});
+
+describe('hidden power', () => {
+	it('offers the legal types and power range per generation', () => {
+		expect(hiddenPowerTypes(1)).toEqual([]);
+		expect(hiddenPowerTypes(2)).toHaveLength(16);
+		expect(hiddenPowerTypes(2)).not.toContain('Normal');
+		expect(hiddenPowerTypes(7)).toHaveLength(16);
+		expect(hiddenPowerTypes(7)).not.toContain('Fairy');
+		expect(hiddenPowerTypes(8)).toEqual([]);
+		expect(hiddenPowerPowerRange(2)).toEqual({ min: 31, max: 70 });
+		expect(hiddenPowerPowerRange(5)).toEqual({ min: 30, max: 70 });
+		expect(hiddenPowerPowerRange(7)).toEqual({ min: 60, max: 60 });
+		expect(hiddenPowerPowerRange(8)).toBeNull();
+	});
+
+	it('resolves the chosen type and power for a slot', () => {
+		const base = slot('sunflora', ['hiddenpower']);
+		expect(slotMove(2, base, 'hiddenpower')).toMatchObject({
+			name: 'Hidden Power',
+			power: 0
+		});
+		expect(
+			slotMove(2, { ...base, hiddenPower: { type: 'Fire', power: 68 } }, 'hiddenpower')
+		).toMatchObject({ name: 'Hidden Power Fire', type: 'Fire', power: 68 });
+		// Gen 6+ is always 60 BP once a type is chosen.
+		expect(
+			slotMove(7, { ...base, hiddenPower: { type: 'Ice' } }, 'hiddenpower')
+		).toMatchObject({ name: 'Hidden Power Ice', type: 'Ice', power: 60 });
+	});
+
+	it('counts the chosen type toward offensive coverage', () => {
+		const hp = {
+			...slot('sunflora', ['hiddenpower']),
+			hiddenPower: { type: 'Fire', power: 68 }
+		};
+		const coverage = offensiveCoverage(2, [hp]);
+		expect(coverage.find((entry) => entry.type === 'Grass')?.covered).toBe(true);
+		expect(coverage.find((entry) => entry.type === 'Water')?.covered).toBe(false);
+		// Unconfigured Hidden Power is left out of damage calculations.
+		const plain = offensiveCoverage(2, [slot('sunflora', ['hiddenpower'])]);
+		expect(plain.every((entry) => !entry.covered)).toBe(true);
+	});
+
+	it('clamps hidden power settings when the generation changes', () => {
+		const fire = {
+			...slot('sunflora', ['hiddenpower']),
+			hiddenPower: { type: 'Fire', power: 99 }
+		};
+		expect(sanitizeSlot(2, fire)?.hiddenPower).toEqual({ type: 'Fire', power: 70 });
+		expect(
+			sanitizeSlot(7, { ...fire, hiddenPower: { type: 'Ice' } })?.hiddenPower
+		).toEqual({ type: 'Ice', power: 60 });
+		// Removed when Hidden Power is not assigned or not in the generation.
+		expect(sanitizeSlot(6, { ...fire, moves: ['synthesis'] })?.hiddenPower).toBeUndefined();
+		const gen8 = sanitizeSlot(8, slot('venusaur', ['hiddenpower']));
+		expect(gen8?.moves).toEqual([]);
+		expect(gen8?.hiddenPower).toBeUndefined();
 	});
 });
 
@@ -315,5 +377,30 @@ Ability: Static
 		expect(reimported.errors).toEqual([]);
 		expect(reimported.slots[0]?.speciesId).toBe('charizard');
 		expect(reimported.slots[0]?.moves).toEqual(slots[0]?.moves);
+	});
+
+	it('exports and imports the chosen Hidden Power type', () => {
+		const hpSlot: TeamSlot = {
+			...slot('sunflora', ['hiddenpower', 'synthesis']),
+			hiddenPower: { type: 'Fire', power: 68 }
+		};
+		const exported = exportShowdownTeam(2, [hpSlot, null, null, null, null, null]);
+		expect(exported).toContain('- Hidden Power Fire');
+		const { slots, errors } = parseShowdownTeam(2, exported);
+		expect(errors).toEqual([]);
+		expect(slots[0]?.moves).toContain('hiddenpower');
+		expect(slots[0]?.hiddenPower).toEqual({ type: 'Fire' });
+	});
+
+	it('accepts bracketed Hidden Power types and rejects impossible ones', () => {
+		const { slots, errors } = parseShowdownTeam(7, 'Sunflora\n- Hidden Power [Ice]');
+		expect(errors).toEqual([]);
+		expect(slots[0]?.hiddenPower).toEqual({ type: 'Ice', power: 60 });
+
+		const invalid = parseShowdownTeam(2, 'Sunflora\n- Hidden Power Fairy');
+		expect(invalid.slots[0]?.moves).toEqual([]);
+		expect(invalid.errors).toEqual([
+			'Hidden Power Fairy: not a valid Hidden Power type in this generation.'
+		]);
 	});
 });

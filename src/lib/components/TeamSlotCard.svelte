@@ -5,10 +5,12 @@
 		abilityOptions,
 		baseStatTotal,
 		getItemName,
-		getMove,
+		hiddenPowerPowerRange,
+		hiddenPowerTypes,
 		isMoveLegal,
 		itemsForGeneration,
 		movePowerLabel,
+		slotMove,
 		speciesSnapshot,
 		statRows as baseStatRows
 	} from '#lib/data/team';
@@ -37,7 +39,11 @@
 	let stats = $derived(slot ? baseStatRows(generation, slot.speciesId) : []);
 	let total = $derived(slot ? baseStatTotal(generation, slot.speciesId) : 0);
 	let serebii = $derived(slot ? serebiiPokedexUrl(slot.dex, generation) : null);
-	let pickedMoves = $derived(slot ? slot.moves.map((moveId) => getMove(generation, moveId)) : []);
+	let pickedMoves = $derived(
+		slot ? slot.moves.map((moveId) => slotMove(generation, slot, moveId)) : []
+	);
+	let hpTypes = $derived(hiddenPowerTypes(generation));
+	let hpRange = $derived(hiddenPowerPowerRange(generation));
 
 	function fallback(event: Event) {
 		const image = event.currentTarget as HTMLImageElement;
@@ -51,12 +57,44 @@
 		// Append when the picker targets a trailing empty row instead of leaving
 		// a hole that the stored slot would silently drop on the next load.
 		moves[Math.min(position, moves.length)] = moveId;
-		onchange({ moves });
+		onchange({
+			moves,
+			hiddenPower: moves.includes('hiddenpower') ? slot.hiddenPower : undefined
+		});
 	}
 
 	function removeMove(position: number) {
 		if (!slot) return;
-		onchange({ moves: slot.moves.filter((_, i) => i !== position) });
+		const moves = slot.moves.filter((_, i) => i !== position);
+		onchange({
+			moves,
+			hiddenPower: moves.includes('hiddenpower') ? slot.hiddenPower : undefined
+		});
+	}
+
+	function setHiddenPowerType(type: string) {
+		if (!slot) return;
+		const next = { ...(slot.hiddenPower ?? {}) };
+		if (type) next.type = type;
+		else delete next.type;
+		// Power is fixed from Gen 6 onward.
+		if (hpRange && hpRange.min === hpRange.max) {
+			if (next.type) next.power = hpRange.max;
+			else delete next.power;
+		}
+		onchange({ hiddenPower: next.type || next.power !== undefined ? next : undefined });
+	}
+
+	function setHiddenPowerPower(value: string) {
+		if (!slot) return;
+		const next = { ...(slot.hiddenPower ?? {}) };
+		const power = Number(value);
+		if (value && Number.isFinite(power) && hpRange) {
+			next.power = Math.min(hpRange.max, Math.max(hpRange.min, Math.round(power)));
+		} else {
+			delete next.power;
+		}
+		onchange({ hiddenPower: next.type || next.power !== undefined ? next : undefined });
 	}
 </script>
 
@@ -191,54 +229,96 @@
 			<div class="space-y-1.5">
 				{#each Array(4) as _, position (position)}
 					{@const move = pickedMoves[position]}
+					{@const moveId = slot.moves[position]}
 					{#if move}
 						{@const moveUrl = serebiiMoveUrl(move.name, generation)}
 						{@const learnableMove = isMoveLegal(generation, slot.speciesId, move.id)}
 						<div
-							class="flex items-center gap-2 rounded-lg border px-2.5 py-2 {learnableMove
+							class="rounded-lg border {learnableMove
 								? 'border-slate-200 dark:border-slate-800'
 								: 'border-amber-200 dark:border-amber-900/60'}"
 						>
-							<button
-								type="button"
-								class="min-w-0 flex-1 text-left"
-								onclick={() => (moveDialog = position)}
-								title="Change move"
-							>
-								<span class="block truncate text-sm font-semibold">{move.name}</span>
-								<span class="text-[11px] text-slate-400">{movePowerLabel(move)}</span>
-							</button>
-							{#if !learnableMove}
-								<span
-									class="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
-									title="{slot.name} can't normally learn this move in this generation"
-									>Not learnable</span
+							<div class="flex items-center gap-2 px-2.5 py-2">
+								<button
+									type="button"
+									class="min-w-0 flex-1 text-left"
+									onclick={() => (moveDialog = position)}
+									title="Change move"
 								>
-							{/if}
-							<span
-								class="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold {typeChipClass(move.type)}"
-								>{move.type}</span
-							>
-							{#if moveUrl}
-								<a
-									href={moveUrl}
-									target="_blank"
-									rel="noreferrer"
-									class="shrink-0 rounded-md p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
-									title="Serebii move page — {move.name}"
-									aria-label="Serebii page for {move.name}"
+									<span class="block truncate text-sm font-semibold">{move.name}</span>
+									<span class="text-[11px] text-slate-400">{movePowerLabel(move)}</span>
+								</button>
+								{#if !learnableMove}
+									<span
+										class="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
+										title="{slot.name} can't normally learn this move in this generation"
+										>Not learnable</span
+									>
+								{/if}
+								{#if moveId !== 'hiddenpower' || slot.hiddenPower?.type}
+									<span
+										class="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold {typeChipClass(move.type)}"
+										>{move.type}</span
+									>
+								{/if}
+								{#if moveUrl}
+									<a
+										href={moveUrl}
+										target="_blank"
+										rel="noreferrer"
+										class="shrink-0 rounded-md p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+										title="Serebii move page — {move.name}"
+										aria-label="Serebii page for {move.name}"
+									>
+										<ExternalLink class="size-3.5" />
+									</a>
+								{/if}
+								<button
+									type="button"
+									class="shrink-0 rounded-md p-1.5 text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40"
+									onclick={() => removeMove(position)}
+									aria-label="Remove {move.name}"
 								>
-									<ExternalLink class="size-3.5" />
-								</a>
+									<X class="size-3.5" />
+								</button>
+							</div>
+							{#if moveId === 'hiddenpower' && hpTypes.length > 0}
+								<div
+									class="flex flex-wrap items-center gap-2 border-t border-slate-100 px-2.5 py-1.5 dark:border-slate-800"
+								>
+									<label class="sr-only" for="hp-type-{index}">Hidden Power type</label>
+									<select
+										id="hp-type-{index}"
+										class="rounded-md border border-slate-300 bg-white px-2 py-1 text-[11px] font-semibold text-slate-700 outline-none focus:border-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+										value={slot.hiddenPower?.type ?? ''}
+										onchange={(event) => setHiddenPowerType(event.currentTarget.value)}
+									>
+										<option value="">Type…</option>
+										{#each hpTypes as hpType (hpType)}
+											<option value={hpType}>{hpType}</option>
+										{/each}
+									</select>
+									{#if hpRange && hpRange.min !== hpRange.max}
+										<label class="sr-only" for="hp-power-{index}">Hidden Power power</label>
+										<input
+											id="hp-power-{index}"
+											type="number"
+											class="w-16 rounded-md border border-slate-300 bg-white px-2 py-1 text-[11px] font-semibold text-slate-700 outline-none focus:border-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+											min={hpRange.min}
+											max={hpRange.max}
+											step="1"
+											placeholder="BP"
+											value={slot.hiddenPower?.power ?? ''}
+											onchange={(event) => setHiddenPowerPower(event.currentTarget.value)}
+										/>
+										<span class="text-[11px] text-slate-400"
+											>BP ({hpRange.min}–{hpRange.max})</span
+										>
+									{:else if hpRange}
+										<span class="text-[11px] text-slate-400">Fixed {hpRange.max} BP</span>
+									{/if}
+								</div>
 							{/if}
-							<button
-								type="button"
-								class="shrink-0 rounded-md p-1.5 text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40"
-								onclick={() => removeMove(position)}
-								aria-label="Remove {move.name}"
-							>
-								<X class="size-3.5" />
-							</button>
 						</div>
 					{:else if position === slot.moves.length}
 						<button

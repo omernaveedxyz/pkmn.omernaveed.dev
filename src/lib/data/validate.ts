@@ -5,6 +5,7 @@ import type {
 	Game,
 	Generation,
 	GameIcon,
+	HiddenPower,
 	ItemState,
 	Memory,
 	OakChallenge,
@@ -252,8 +253,20 @@ function normalizeTeamSlot(raw: unknown): TeamSlot | null {
 		sprite: str(raw.sprite) ?? speciesId,
 		ability: str(raw.ability),
 		item: str(raw.item),
-		moves
+		moves,
+		hiddenPower: normalizeHiddenPower(raw.hiddenPower)
 	};
+}
+
+function normalizeHiddenPower(raw: unknown): HiddenPower | undefined {
+	if (!isRecord(raw)) return undefined;
+	const type = str(raw.type);
+	const power = num(raw.power);
+	if (!type && power === null) return undefined;
+	const hiddenPower: HiddenPower = {};
+	if (type) hiddenPower.type = type;
+	if (power !== null) hiddenPower.power = power;
+	return hiddenPower;
 }
 
 function normalizeChangelogEntry(raw: unknown): ChangelogEntry {

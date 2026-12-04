@@ -1,4 +1,4 @@
-import type { TeamSlot } from '../types';
+import type { HiddenPower, TeamSlot } from '../types';
 import rawSpecies from './team/species.json';
 import rawLearnsets from './team/learnsets.json';
 import rawMoves from './team/moves.json';
@@ -76,6 +76,7 @@ const legalMoveCache = new Map<string, TeamMove[]>();
 const allMoveCache = new Map<number, TeamMove[]>();
 const itemCache = new Map<number, { id: string; name: string }[]>();
 const learnsetCache = new Map<string, Map<string, number>>();
+const hiddenPowerTypeCache = new Map<number, string[]>();
 
 export function allTeamSpecies(): TeamSpecies[] {
 	return SPECIES;
@@ -222,6 +223,84 @@ export function allMoves(generation: number): TeamMove[] {
 	return list;
 }
 
+/** Types Hidden Power can take in a generation (empty when the move is absent). */
+export function hiddenPowerTypes(generation: number): string[] {
+	let types = hiddenPowerTypeCache.get(generation);
+	if (!types) {
+		types =
+			generation >= 2 && generation <= 7
+				? typeList(generation).filter((type) => type !== 'Normal' && type !== 'Fairy')
+				: [];
+		hiddenPowerTypeCache.set(generation, types);
+	}
+	return types;
+}
+
+/** Base-power bounds for Hidden Power; `null` where the move does not exist. */
+export function hiddenPowerPowerRange(
+	generation: number
+): { min: number; max: number } | null {
+	if (generation === 2) return { min: 31, max: 70 };
+	if (generation >= 3 && generation <= 5) return { min: 30, max: 70 };
+	if (generation === 6 || generation === 7) return { min: 60, max: 60 };
+	return null;
+}
+
+/**
+ * The move as this Pokémon uses it. Hidden Power resolves to the chosen type and
+ * power; until a type is selected it stays untyped and is left out of damage
+ * calculations.
+ */
+export function slotMove(
+	generation: number,
+	slot: TeamSlot,
+	moveId: string
+): TeamMove | null {
+	const move = getMove(generation, moveId);
+	if (!move || moveId !== 'hiddenpower') return move;
+
+	const types = hiddenPowerTypes(generation);
+	const chosen = slot.hiddenPower?.type;
+	const type = chosen && types.includes(chosen) ? chosen : undefined;
+	if (!type) return { ...move, power: 0 };
+
+	const range = hiddenPowerPowerRange(generation);
+	let power = slot.hiddenPower?.power;
+	if (range) {
+		if (range.min === range.max) power = range.max;
+		else if (power !== undefined) {
+			power = Math.min(range.max, Math.max(range.min, Math.round(power)));
+		}
+	}
+	return { ...move, name: `Hidden Power ${type}`, type, power: power ?? 0 };
+}
+
+/** Clamps Hidden Power settings to what a generation allows. */
+export function sanitizeHiddenPower(
+	generation: number,
+	moves: string[],
+	hiddenPower: HiddenPower | undefined
+): HiddenPower | undefined {
+	if (!hiddenPower || !moves.includes('hiddenpower')) return undefined;
+	const types = hiddenPowerTypes(generation);
+	const range = hiddenPowerPowerRange(generation);
+	if (types.length === 0 || !range) return undefined;
+
+	const type =
+		hiddenPower.type && types.includes(hiddenPower.type) ? hiddenPower.type : undefined;
+	let power = hiddenPower.power;
+	if (range.min === range.max) power = type ? range.max : undefined;
+	else if (power !== undefined) {
+		power = Math.min(range.max, Math.max(range.min, Math.round(power)));
+	}
+	if (!type && power === undefined) return undefined;
+
+	const cleaned: HiddenPower = {};
+	if (type) cleaned.type = type;
+	if (power !== undefined) cleaned.power = power;
+	return cleaned;
+}
+
 export function itemsForGeneration(generation: number): { id: string; name: string }[] {
 	let list = itemCache.get(generation);
 	if (!list) {
@@ -352,7 +431,7 @@ export function offensiveCoverage(
 	const moves: TeamMove[] = [];
 	for (const slot of filledSlots(slots)) {
 		for (const moveId of slot.moves) {
-			const move = getMove(generation, moveId);
+			const move = slotMove(generation, slot, moveId);
 			if (!move || move.power <= 0 || move.category === 'Status') continue;
 			if (!typeList(generation).includes(move.type)) continue;
 			moves.push(move);
@@ -447,7 +526,7 @@ export function offensiveMovesForType(
 	const rows: OffensiveMoveDetail[] = [];
 	for (const slot of filledSlots(slots)) {
 		for (const moveId of slot.moves) {
-			const move = getMove(generation, moveId);
+			const move = slotMove(generation, slot, moveId);
 			if (!move || move.power <= 0 || move.category === 'Status') continue;
 			if (!typeList(generation).includes(move.type)) continue;
 			rows.push({
@@ -482,6 +561,8 @@ export function sanitizeSlot(generation: number, slot: TeamSlot | null): TeamSlo
 		sprite: species.sprite,
 		moves: slot.moves.filter((moveId) => isMoveAvailable(generation, moveId)).slice(0, 4)
 	};
+	const hiddenPower = sanitizeHiddenPower(generation, cleaned.moves, slot.hiddenPower);
+	if (hiddenPower) cleaned.hiddenPower = hiddenPower;
 	if (slot.ability && abilities.includes(slot.ability)) cleaned.ability = slot.ability;
 	if (slot.item && isItemLegal(generation, slot.item)) cleaned.item = slot.item;
 	return cleaned;

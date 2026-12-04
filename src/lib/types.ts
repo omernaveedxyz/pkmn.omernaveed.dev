@@ -139,6 +139,16 @@ export interface ChangelogEntry {
 }
 
 /**
+ * Hidden Power's chosen type and base power. Both are optional because the
+ * builder leaves them unset until the player picks them; power only applies in
+ * Gens 2–5 (fixed at 60 from Gen 6).
+ */
+export interface HiddenPower {
+	type?: string;
+	power?: number;
+}
+
+/**
  * One Pokémon on a team. `dex`, `name` and `sprite` are denormalized from the
  * bundled team data so light views (lists, game cards) do not need the full
  * dataset; they are refreshed whenever a species is picked.
@@ -154,6 +164,8 @@ export interface TeamSlot {
 	item?: string;
 	/** Up to four move ids. */
 	moves: string[];
+	/** Hidden Power type/power for this Pokémon (Gens 2–7 only). */
+	hiddenPower?: HiddenPower;
 }
 
 /** A saved team of up to six Pokémon, built for one game generation. */

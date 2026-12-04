@@ -558,7 +558,13 @@ class TrackerStore {
 			generation: source.generation,
 			notes: source.notes,
 			slots: source.slots.map((slot) =>
-				slot ? { ...slot, moves: [...slot.moves] } : null
+				slot
+					? {
+							...slot,
+							moves: [...slot.moves],
+							hiddenPower: slot.hiddenPower ? { ...slot.hiddenPower } : undefined
+						}
+					: null
 			),
 			gameIds: [...source.gameIds]
 		});

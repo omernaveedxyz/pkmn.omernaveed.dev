@@ -1,12 +1,14 @@
-import type { TeamSlot } from '../types';
+import type { HiddenPower, TeamSlot } from '../types';
 import {
 	abilityOptions,
 	findSpeciesForGeneration,
 	getItemName,
-	getMove,
+	hiddenPowerPowerRange,
+	hiddenPowerTypes,
 	isItemLegal,
 	isMoveAvailable,
-	itemsForGeneration
+	itemsForGeneration,
+	slotMove
 } from './team';
 
 /** Parses a Pokémon Showdown text team into slots for one generation. */
@@ -83,11 +85,41 @@ export function parseShowdownTeam(
 			const moveMatch = /^-\s*(.+)$/.exec(line);
 			if (!moveMatch) continue;
 			const moveName = moveMatch[1].trim();
-			const moveId = moveName.toLowerCase().replace(/[^a-z0-9]+/g, '');
+
+			// "Hidden Power Fire" / "Hidden Power [Fire]" carry the chosen type.
+			const hiddenPowerMatch = /^hidden\s*power(?:\s*\[?\s*([a-z]+)\s*\]?)?$/i.exec(
+				moveName
+			);
+			let moveId: string;
+			let hiddenPower: HiddenPower | undefined;
+			if (hiddenPowerMatch) {
+				moveId = 'hiddenpower';
+				const suffix = hiddenPowerMatch[1];
+				if (suffix) {
+					const type = hiddenPowerTypes(generation).find(
+						(entry) => entry.toLowerCase() === suffix.toLowerCase()
+					);
+					if (!type) {
+						errors.push(
+							`${moveName}: not a valid Hidden Power type in this generation.`
+						);
+						continue;
+					}
+					const range = hiddenPowerPowerRange(generation);
+					hiddenPower =
+						range && range.min === range.max
+							? { type, power: range.max }
+							: { type };
+				}
+			} else {
+				moveId = moveName.toLowerCase().replace(/[^a-z0-9]+/g, '');
+			}
+
 			if (!isMoveAvailable(generation, moveId)) {
 				errors.push(`${moveName}: not a move in this generation.`);
 				continue;
 			}
+			if (hiddenPower) slot.hiddenPower = hiddenPower;
 			if (!slot.moves.includes(moveId)) slot.moves.push(moveId);
 			if (slot.moves.length === 4) break;
 		}
@@ -109,7 +141,7 @@ export function exportShowdownTeam(generation: number, slots: (TeamSlot | null)[
 		lines.push(`${slot.name}${item ? ` @ ${item}` : ''}`);
 		if (slot.ability) lines.push(`Ability: ${slot.ability}`);
 		for (const moveId of slot.moves) {
-			const move = getMove(generation, moveId);
+			const move = slotMove(generation, slot, moveId);
 			if (move) lines.push(`- ${move.name}`);
 		}
 		sets.push(lines.join('\n'));

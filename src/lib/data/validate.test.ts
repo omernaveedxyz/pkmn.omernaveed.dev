@@ -210,7 +210,8 @@ describe('normalizeAppData', () => {
 							sprite: 'pikachu',
 							ability: 'Static',
 							item: 'lightball',
-							moves: ['thunderbolt', 'surf', 'thunderbolt', 'quickattack', 'irontail']
+							moves: ['thunderbolt', 'surf', 'thunderbolt', 'quickattack', 'irontail'],
+							hiddenPower: { type: 'Fire', power: 68 }
 						},
 						{ name: 'no species' }
 					]
@@ -225,7 +226,8 @@ describe('normalizeAppData', () => {
 			speciesId: 'pikachu',
 			ability: 'Static',
 			item: 'lightball',
-			moves: ['thunderbolt', 'surf', 'quickattack', 'irontail']
+			moves: ['thunderbolt', 'surf', 'quickattack', 'irontail'],
+			hiddenPower: { type: 'Fire', power: 68 }
 		});
 		expect(team.slots[1]).toBeNull();
 		expect(team.gameIds).toEqual(['a', 'b']);
