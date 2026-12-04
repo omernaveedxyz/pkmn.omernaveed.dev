@@ -9,6 +9,7 @@ import {
 } from './team-meta';
 import {
 	abilityOptions,
+	allMoves,
 	baseStatTotal,
 	defensiveMembersForType,
 	defensiveProfile,
@@ -16,6 +17,7 @@ import {
 	getItemName,
 	getMove,
 	isItemLegal,
+	isMoveAvailable,
 	isMoveLegal,
 	itemsForGeneration,
 	legalMoves,
@@ -135,6 +137,30 @@ describe('generation-accurate moves', () => {
 		const names = moves.map((move) => move.name);
 		expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b)));
 	});
+
+	it('includes moves inherited from a pre-evolution', () => {
+		// Sunflora only learns Synthesis through Sunkern in Gens 2 and 3.
+		expect(isMoveLegal(2, 'sunflora', 'synthesis')).toBe(true);
+		expect(isMoveLegal(3, 'sunflora', 'synthesis')).toBe(true);
+		expect(legalMoves(2, 'sunflora').some((move) => move.id === 'synthesis')).toBe(true);
+	});
+
+	it('gives formes the movepool of their base species', () => {
+		expect(legalMoves(8, 'venusaurgmax').length).toBeGreaterThan(50);
+		expect(isMoveLegal(8, 'venusaurgmax', 'sludgebomb')).toBe(true);
+		expect(isMoveLegal(5, 'rotomwash', 'thunderbolt')).toBe(true);
+		expect(isMoveLegal(5, 'arceusbug', 'judgment')).toBe(true);
+	});
+
+	it('lists every move in a generation separately from legality', () => {
+		const moves = allMoves(2);
+		expect(moves.length).toBeGreaterThan(150);
+		const names = moves.map((move) => move.name);
+		expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b)));
+		expect(moves.some((move) => move.id === 'synthesis')).toBe(true);
+		expect(isMoveAvailable(2, 'surf')).toBe(true);
+		expect(isMoveAvailable(2, 'moonblast')).toBe(false);
+	});
 });
 
 describe('items', () => {
@@ -227,21 +253,17 @@ describe('team analysis', () => {
 		expect(moves[0]).toMatchObject({ pokemon: 'Charmander', moveName: 'Ember', multiplier: 2 });
 	});
 
-	it('sanitizes slots after a generation change', () => {
-		const cleaned = sanitizeSlot(1, {
-			...slot('garchomp', ['earthquake']),
-			ability: 'Rough Skin',
-			item: 'lifeorb'
-		});
-		expect(cleaned).toBeNull();
+	it('keeps non-learnable moves that exist in the generation', () => {
+		// Surf is a Gen 2 move Sunflora cannot learn, but the builder permits it.
+		const kept = sanitizeSlot(2, { ...slot('sunflora', ['synthesis', 'surf']) });
+		expect(kept?.moves).toEqual(['synthesis', 'surf']);
 
-		const kept = sanitizeSlot(6, {
-			...slot('garchomp', ['earthquake']),
-			ability: 'Rough Skin',
-			item: 'lifeorb'
-		});
-		expect(kept?.moves).toEqual(['earthquake']);
-		expect(kept?.ability).toBe('Rough Skin');
+		// Moonblast does not exist in Gen 1, so it is dropped.
+		const dropped = sanitizeSlot(1, slot('bulbasaur', ['tackle', 'moonblast']));
+		expect(dropped?.moves).toEqual(['tackle']);
+
+		// Species missing from the generation are still removed entirely.
+		expect(sanitizeSlot(1, slot('garchomp', ['earthquake']))).toBeNull();
 	});
 });
 
@@ -271,15 +293,19 @@ Ability: Static
 		expect(slots[2]).toBeNull();
 	});
 
-	it('reports illegal options instead of importing them', () => {
+	it('imports non-learnable moves but rejects moves absent from the generation', () => {
 		const { slots, errors } = parseShowdownTeam(
 			1,
-			'Bulbasaur @ Leftovers\nAbility: Chlorophyll\n- Flamethrower'
+			'Bulbasaur @ Leftovers\nAbility: Chlorophyll\n- Flamethrower\n- Moonblast'
 		);
 		expect(slots[0]?.item).toBeUndefined();
 		expect(slots[0]?.ability).toBeUndefined();
-		expect(slots[0]?.moves).toEqual([]);
-		expect(errors).toHaveLength(2);
+		// Flamethrower exists in Gen 1 even though Bulbasaur cannot learn it.
+		expect(slots[0]?.moves).toEqual(['flamethrower']);
+		expect(errors).toEqual([
+			'Leftovers: not a held item in this generation.',
+			'Moonblast: not a move in this generation.'
+		]);
 	});
 
 	it('round-trips a team through export and re-import', () => {

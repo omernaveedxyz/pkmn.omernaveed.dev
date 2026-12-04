@@ -144,6 +144,73 @@ function learnsetMask(tags: unknown[], gen: number): number {
 	return legal ? 1 << (gen - 1) : 0;
 }
 
+function hasOwnLearnset(dex: any, id: string): boolean {
+	return Boolean(dex.data.Learnsets?.[id]?.learnset);
+}
+
+/**
+ * The next species whose learnset contributes to this species, mirroring
+ * Showdown's `DexSpecies.learnsetParent`:
+ *
+ * - a forme without its own learnset inherits from `changesFrom`/`baseSpecies`
+ *   (G-Max, Arceus and friends);
+ * - otherwise a pre-evolution's moves carry over (Sunflora inheriting Synthesis
+ *   from Sunkern), ignoring prevos introduced after this generation;
+ * - formes that are freely switchable inherit from `changesFrom` (Rotom, …).
+ */
+function learnsetParent(dex: any, species: any, gen: number): any | null {
+	if (!hasOwnLearnset(dex, species.id) && species.forme) {
+		const fallback = species.changesFrom || species.baseSpecies;
+		return fallback && fallback !== species.name ? dex.species.get(fallback) : null;
+	}
+	if (species.prevo) {
+		const prevo = dex.species.get(species.prevo);
+		// Old-gens data keeps future prevos (e.g. Gen 3 babies); a past-gen move
+		// set stays valid for prevos already available in this generation.
+		if (prevo.gen > Math.max(2, gen)) return null;
+		return prevo.exists ? prevo : null;
+	}
+	if (species.changesFrom && species.baseSpecies !== 'Kyurem') {
+		return dex.species.get(species.changesFrom);
+	}
+	// Event formes like Cap Pikachu can use egg moves from the base evolution.
+	if (species.baseSpecies && dex.species.get(species.baseSpecies).prevo) {
+		let baseEvo = dex.species.get(species.baseSpecies);
+		while (baseEvo.prevo) baseEvo = dex.species.get(baseEvo.prevo);
+		return baseEvo;
+	}
+	return null;
+}
+
+/** Every learnset table that makes up a species' movepool in one generation. */
+async function learnsetTables(gen: number, speciesId: string): Promise<any[]> {
+	const dex = Dex.forGen(gen);
+	const tables: any[] = [];
+	const seen = new Set<string>();
+	let current: any = dex.species.get(speciesId);
+	while (current?.exists && !seen.has(current.id)) {
+		seen.add(current.id);
+		let learnset: any;
+		try {
+			learnset = await gens.get(gen).learnsets.get(current.name);
+		} catch {
+			learnset = undefined;
+		}
+		if (learnset?.learnset) {
+			tables.push(learnset.learnset);
+			current = learnsetParent(dex, current, gen);
+			continue;
+		}
+		// Formes without their own learnset borrow the base species' table.
+		const fallback = current.changesFrom || current.baseSpecies;
+		current =
+			fallback && fallback !== current.name
+				? dex.species.get(fallback)
+				: learnsetParent(dex, current, gen);
+	}
+	return tables;
+}
+
 /** Move properties at a given generation (base plus overrides up to that gen). */
 function resolveMove(known: any, gen: number): any {
 	const value: any = { ...known };
@@ -193,10 +260,13 @@ async function build(): Promise<void> {
 		}
 
 		// ---- moves: gen-scoped stats, deduplicated with per-gen overrides
-		moveLists[gen] = [];
+		const moveIds = new Set<string>();
 		for (const move of dex.moves.all()) {
 			if (!move.exists || move.isNonstandard) continue;
-			moveLists[gen].push(move.id);
+			// Hidden Power's per-type variants all share one id; the app models it
+			// as a single move, so skip the variants and keep the base entry.
+			if (move.name !== 'Hidden Power' && move.name.startsWith('Hidden Power ')) continue;
+			moveIds.add(move.id);
 			const current: Record<string, unknown> = {
 				name: move.name,
 				type: move.type,
@@ -219,6 +289,7 @@ async function build(): Promise<void> {
 				known.changes[gen] = changes as MoveOverride;
 			}
 		}
+		moveLists[gen] = [...moveIds];
 
 		// ---- items available as held items in this generation (none in Gen 1)
 		itemLists[gen] = [];
@@ -237,26 +308,22 @@ async function build(): Promise<void> {
 
 	// ---- learnsets: per species, [moveId, genMask] pairs. Each generation's
 	// learnset table is consulted because Gen 1/2 keep their own tag data;
-	// later generations share one cumulative table (transfers included).
+	// later generations share one cumulative table (transfers included). Moves
+	// inherited from pre-evolutions and parent formes are merged in, matching
+	// Showdown's `getFullLearnset`.
 	for (const species of speciesById.values()) {
 		const gensForSpecies = Object.keys(species.gens)
 			.map(Number)
 			.sort((a, b) => a - b);
 		const masks = new Map<string, number>();
 		for (const gen of gensForSpecies) {
-			let learnset: any;
-			try {
-				learnset = await gens.get(gen).learnsets.get(species.name);
-			} catch {
-				continue;
-			}
-			const table = learnset?.learnset;
-			if (!table) continue;
-			for (const [moveId, tags] of Object.entries(table)) {
-				if (!Array.isArray(tags) || tags.length === 0) continue;
-				const mask = learnsetMask(tags, gen);
-				if (mask === 0) continue;
-				masks.set(moveId, (masks.get(moveId) ?? 0) | mask);
+			for (const table of await learnsetTables(gen, species.id)) {
+				for (const [moveId, tags] of Object.entries(table)) {
+					if (!Array.isArray(tags) || tags.length === 0) continue;
+					const mask = learnsetMask(tags, gen);
+					if (mask === 0) continue;
+					masks.set(moveId, (masks.get(moveId) ?? 0) | mask);
+				}
 			}
 		}
 		learnsets[species.id] = [...masks.entries()].map(([moveId, mask]) => [moveId, mask]);

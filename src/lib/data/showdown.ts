@@ -5,9 +5,8 @@ import {
 	getItemName,
 	getMove,
 	isItemLegal,
-	isMoveLegal,
-	itemsForGeneration,
-	legalMoves
+	isMoveAvailable,
+	itemsForGeneration
 } from './team';
 
 /** Parses a Pokémon Showdown text team into slots for one generation. */
@@ -78,14 +77,15 @@ export function parseShowdownTeam(
 			else errors.push(`${itemName}: not a held item in this generation.`);
 		}
 
-		const legal = new Set(legalMoves(generation, species.id).map((move) => move.id));
+		// Non-learnable moves are imported too: the builder allows them and the
+		// team view flags them. Only moves absent from the generation are errors.
 		for (const line of lines) {
 			const moveMatch = /^-\s*(.+)$/.exec(line);
 			if (!moveMatch) continue;
 			const moveName = moveMatch[1].trim();
 			const moveId = moveName.toLowerCase().replace(/[^a-z0-9]+/g, '');
-			if (!legal.has(moveId) || !isMoveLegal(generation, species.id, moveId)) {
-				errors.push(`${moveName}: not learnable by ${species.name} in this generation.`);
+			if (!isMoveAvailable(generation, moveId)) {
+				errors.push(`${moveName}: not a move in this generation.`);
 				continue;
 			}
 			if (!slot.moves.includes(moveId)) slot.moves.push(moveId);

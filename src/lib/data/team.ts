@@ -73,6 +73,7 @@ const speciesById = new Map(SPECIES.map((species) => [species.id, species]));
 const poolCache = new Map<number, TeamSpecies[]>();
 const moveSetCache = new Map<number, Set<string>>();
 const legalMoveCache = new Map<string, TeamMove[]>();
+const allMoveCache = new Map<number, TeamMove[]>();
 const itemCache = new Map<number, { id: string; name: string }[]>();
 const learnsetCache = new Map<string, Map<string, number>>();
 
@@ -200,6 +201,25 @@ export function legalMoves(generation: number, speciesId: string): TeamMove[] {
 export function isMoveLegal(generation: number, speciesId: string, moveId: string): boolean {
 	const mask = learnsetMasks(speciesId).get(moveId);
 	return Boolean(mask && mask & (1 << (generation - 1)) && moveSet(generation).has(moveId));
+}
+
+/** True when the move exists in the generation, whether or not the species learns it. */
+export function isMoveAvailable(generation: number, moveId: string): boolean {
+	return moveSet(generation).has(moveId) && Boolean(MOVES.moves[moveId]);
+}
+
+/** Every move that exists in a generation, sorted by name. */
+export function allMoves(generation: number): TeamMove[] {
+	let list = allMoveCache.get(generation);
+	if (!list) {
+		// Deduplicate defensively: generations may list an id more than once.
+		list = [...new Set(MOVES.lists[generation] ?? [])]
+			.map((id) => getMove(generation, id))
+			.filter((move): move is TeamMove => Boolean(move))
+			.sort((a, b) => a.name.localeCompare(b.name));
+		allMoveCache.set(generation, list);
+	}
+	return list;
 }
 
 export function itemsForGeneration(generation: number): { id: string; name: string }[] {
@@ -444,7 +464,12 @@ export function offensiveMovesForType(
 	return rows;
 }
 
-/** Drops options that are not legal in a generation (used after a gen change or import). */
+/**
+ * Drops options that do not exist in a generation (used after a gen change or
+ * import). Moves the species cannot normally learn are kept — the builder
+ * allows those deliberately and flags them in the UI — but moves that do not
+ * exist in the generation at all are removed.
+ */
 export function sanitizeSlot(generation: number, slot: TeamSlot | null): TeamSlot | null {
 	if (!slot) return null;
 	const species = findSpeciesForGeneration(generation, slot.speciesId);
@@ -455,7 +480,7 @@ export function sanitizeSlot(generation: number, slot: TeamSlot | null): TeamSlo
 		dex: species.dex,
 		name: species.name,
 		sprite: species.sprite,
-		moves: slot.moves.filter((moveId) => isMoveLegal(generation, slot.speciesId, moveId)).slice(0, 4)
+		moves: slot.moves.filter((moveId) => isMoveAvailable(generation, moveId)).slice(0, 4)
 	};
 	if (slot.ability && abilities.includes(slot.ability)) cleaned.ability = slot.ability;
 	if (slot.item && isItemLegal(generation, slot.item)) cleaned.item = slot.item;

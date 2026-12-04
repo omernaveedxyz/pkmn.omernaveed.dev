@@ -6,6 +6,7 @@
 		baseStatTotal,
 		getItemName,
 		getMove,
+		isMoveLegal,
 		itemsForGeneration,
 		movePowerLabel,
 		speciesSnapshot,
@@ -192,8 +193,11 @@
 					{@const move = pickedMoves[position]}
 					{#if move}
 						{@const moveUrl = serebiiMoveUrl(move.name, generation)}
+						{@const learnableMove = isMoveLegal(generation, slot.speciesId, move.id)}
 						<div
-							class="flex items-center gap-2 rounded-lg border border-slate-200 px-2.5 py-2 dark:border-slate-800"
+							class="flex items-center gap-2 rounded-lg border px-2.5 py-2 {learnableMove
+								? 'border-slate-200 dark:border-slate-800'
+								: 'border-amber-200 dark:border-amber-900/60'}"
 						>
 							<button
 								type="button"
@@ -204,6 +208,13 @@
 								<span class="block truncate text-sm font-semibold">{move.name}</span>
 								<span class="text-[11px] text-slate-400">{movePowerLabel(move)}</span>
 							</button>
+							{#if !learnableMove}
+								<span
+									class="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
+									title="{slot.name} can't normally learn this move in this generation"
+									>Not learnable</span
+								>
+							{/if}
 							<span
 								class="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold {typeChipClass(move.type)}"
 								>{move.type}</span
