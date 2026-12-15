@@ -10,8 +10,9 @@
   "internalChecksFilter": "strict",
   "packageRules": [
     {
-      "groupName": "@pkmn/* packages are released in lockstep and pin each other's exact versions",
-      "matchPackageNames": ["@pkmn/data", "@pkmn/dex"]
+      "description": "@pkmn/* packages are released in lockstep and pin each other's exact versions",
+      "groupName": "@pkmn",
+      "matchDepNames": ["@pkmn/data", "@pkmn/dex"]
     }
   ]
 }
