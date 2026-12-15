@@ -7,5 +7,11 @@
   "prHourlyLimit": 0,
   "vulnerabilityAlerts": { "enabled": true },
   "minimumReleaseAge": "2 days",
-  "internalChecksFilter": "strict"
+  "internalChecksFilter": "strict",
+  "packageRules": [
+    {
+      "groupName": "@pkmn/* packages are released in lockstep and pin each other's exact versions",
+      "matchPackageNames": ["@pkmn/data", "@pkmn/dex"]
+    }
+  ]
 }
