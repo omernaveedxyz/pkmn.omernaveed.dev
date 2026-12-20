@@ -42,7 +42,7 @@
 		"typescript": "^6.0.3",
 		"vite": "^8.3.0",
 		"vitest": "^5.1.0",
-		"wrangler": "4.175.0"
+		"wrangler": "4.176.0"
 	},
 	"dependencies": {
 		"@automerge/automerge": "3.5.0",
