@@ -186,8 +186,8 @@ importers:
   .:
     dependencies:
       '@automerge/automerge':
-        specifier: 3.5.0
-        version: 3.5.0
+        specifier: 3.6.0
+        version: 3.6.0
       '@fontsource-variable/inter':
         specifier: ^5.3.0
         version: 5.3.0
@@ -261,8 +261,8 @@ importers:
 
 packages:
 
-  '@automerge/automerge@3.5.0':
-    resolution: {integrity: sha512-ejbqJWfXWM2QbTcUK/5ugYiQiyOP7LYVAp/RuSvthCc07oek0FClMxEuouuhjrLjVPDSI34RP1ftGc45PF7WRA==}
+  '@automerge/automerge@3.6.0':
+    resolution: {integrity: sha512-YnN/bq1jmBKZEehhpyN7NOYSrphzE32nlJ+eIDB+lVtMF3VavTcmhR/1SayUdulcVIAYeFWQ7J7TADEZKi04Pg==}
 
   '@cloudflare/kv-asset-handler@0.5.1':
     resolution: {integrity: sha512-48OysfSW3MkQY1XjkhkpPkgrEkOvgfoyHzA2eyX5wpzFpijC02uWigv3hkNdJdT3C7ybW/U17yYHXeR68pLeww==}
@@ -1768,7 +1768,7 @@ packages:
 
 snapshots:
 
-  '@automerge/automerge@3.5.0': {}
+  '@automerge/automerge@3.6.0': {}
 
   '@cloudflare/kv-asset-handler@0.5.1': {}
 
