@@ -31,9 +31,16 @@ import {
 	createItem,
 	createReference,
 	createTeam,
-	emptyData,
-	exampleData
+	emptyData
 } from './defaults';
+import {
+	EXAMPLE_ART,
+	EXAMPLE_GENERATION_NAMES,
+	exampleData,
+	isExampleId,
+	pruneExample
+} from './example';
+import { addExampleImages } from './example-media';
 import { uid } from './ids';
 import { clearImages, deleteImages } from './media';
 import { isSectionComplete, oakEntryKey } from './oak';
@@ -409,6 +416,7 @@ class TrackerStore {
 		for (const team of this.data.teams) {
 			team.gameIds = team.gameIds.filter((gameId) => !gameIds.has(gameId));
 		}
+		if (isExampleId(id)) pruneExample(this.data);
 		this.save();
 		void deleteImages(imageIds);
 	}
@@ -1383,13 +1391,23 @@ class TrackerStore {
 		}
 	}
 
-	loadExample(): void {
+	async loadExample(): Promise<void> {
 		const example = exampleData();
+		await addExampleImages(example, EXAMPLE_ART);
 		this.data.generations = this.data.generations.filter(
-			(generation) => generation.name !== 'Example Generation'
+			(generation) =>
+				!isExampleId(generation.id) && !EXAMPLE_GENERATION_NAMES.includes(generation.name)
 		);
-		this.data.generations.push(example.generations[0]);
-		this.data.changelog.push(...example.changelog);
+		this.data.generations.push(...example.generations);
+		this.data.changelog = [
+			...this.data.changelog.filter((entry) => !isExampleId(entry.id)),
+			...example.changelog
+		];
+		this.data.teams = [
+			...this.data.teams.filter((team) => !isExampleId(team.id)),
+			...example.teams
+		];
+		if (!this.data.rules.trim()) this.data.rules = example.rules;
 		this.data.generations.sort((a, b) => a.number - b.number);
 		this.save();
 	}

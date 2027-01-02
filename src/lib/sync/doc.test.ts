@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { exampleData } from '#lib/data/defaults';
+import { exampleData } from '#lib/data/example';
 import {
 	createTrackerDoc,
 	decodeTrackerDoc,
@@ -30,7 +30,7 @@ describe('tracker CRDT', () => {
 		leftData.generations[0].games[0].title = 'Left edit';
 		leftData.generations[0].games[0].checklist[0].state = 'todo';
 		rightData.rules = 'Right rules';
-		rightData.generations[0].games[0].checklist[1].children[0].state = 'todo';
+		rightData.generations[0].games[0].checklist[3].children[0].state = 'todo';
 
 		const merged = mergeTrackerDocs(
 			updateTrackerDoc(leftDoc, leftData),
@@ -41,7 +41,7 @@ describe('tracker CRDT', () => {
 
 		expect(game.title).toBe('Left edit');
 		expect(game.checklist[0].state).toBe('todo');
-		expect(game.checklist[1].children[0].state).toBe('todo');
+		expect(game.checklist[3].children[0].state).toBe('todo');
 		expect(result.rules).toBe('Right rules');
 	});
 
@@ -55,10 +55,10 @@ describe('tracker CRDT', () => {
 
 		const result = trackerData(updateTrackerDoc(doc, next));
 		expect(result.generations[0].games[0].checklist.map((item) => item.label)).toEqual([
-			'Collect every item in the region',
-			'Pre-Badge 1 (Caught 10)',
-			'Badge 1',
-			'Optional side quest'
+			'Pre-Badge 3 (Caught 133)',
+			'Pre-Badge 1 (Caught 29)',
+			'Pre-Badge 2 (Caught 65)',
+			'Hall of Fame'
 		]);
 	});
 

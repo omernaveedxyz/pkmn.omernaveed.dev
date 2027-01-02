@@ -232,8 +232,8 @@ try {
 
 	// Add a memory on A; verify it and its image arrive on B.
 	await pageA.getByRole('dialog', { name: 'Settings & data' }).getByRole('button', { name: 'Close' }).click();
-	await pageA.getByRole('link', { name: 'Example Generation' }).click();
-	await pageA.getByRole('link', { name: /Example Game A/ }).click();
+	await pageA.getByRole('link', { name: 'Example Generation II' }).click();
+	await pageA.getByRole('link', { name: /Pokémon Crystal Version/ }).click();
 	await pageA.getByRole('button', { name: 'Add memory' }).click();
 	const memoryDialog = pageA.getByRole('dialog', { name: 'Add memory' });
 	const png = Buffer.from(
@@ -258,8 +258,8 @@ try {
 	await pageB.getByRole('button', { name: 'Sync now' }).click();
 	await pageB.getByText('Up to date').waitFor({ timeout: 60_000 });
 	await pageB.getByRole('dialog', { name: 'Settings & data' }).getByRole('button', { name: 'Close' }).click();
-	await pageB.getByRole('link', { name: 'Example Generation' }).click();
-	await pageB.getByRole('link', { name: /Example Game A/ }).click();
+	await pageB.getByRole('link', { name: 'Example Generation II' }).click();
+	await pageB.getByRole('link', { name: /Pokémon Crystal Version/ }).click();
 	await pageB.getByText('Synced memory').waitFor({ timeout: 60_000 });
 	await pageB.waitForFunction(
 		() => Boolean(document.querySelector('img[src^="blob:"]')),

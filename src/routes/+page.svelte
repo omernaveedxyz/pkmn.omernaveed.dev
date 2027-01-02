@@ -51,9 +51,17 @@
 		[...tracker.data.changelog].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 6)
 	);
 
+	let loadingExample = $state(false);
+
 	async function loadExample() {
-		tracker.loadExample();
-		toast.push('Example generation loaded — delete it when you are ready.');
+		if (loadingExample) return;
+		loadingExample = true;
+		try {
+			await tracker.loadExample();
+			toast.push('Example journey loaded — delete its generations when you are ready.');
+		} finally {
+			loadingExample = false;
+		}
 	}
 
 	async function importBackup(event: Event) {
@@ -139,7 +147,7 @@
 			<button type="button" class={btnPrimary} onclick={() => (genDialog = { open: true })}>
 				<Plus class="size-4" /> Create your first generation
 			</button>
-			<button type="button" class={btnSecondary} onclick={loadExample}>
+			<button type="button" class={btnSecondary} disabled={loadingExample} onclick={loadExample}>
 				<Sparkles class="size-4" /> Load example template
 			</button>
 			<button type="button" class={btnSecondary} onclick={() => importInput?.click()}>

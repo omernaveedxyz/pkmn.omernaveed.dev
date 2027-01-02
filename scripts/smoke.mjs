@@ -102,13 +102,20 @@ try {
 	await page.getByText('Example Generation').first().waitFor();
 	remember('example template loads');
 
-	await page.getByRole('link', { name: 'Example Generation' }).click();
-	await page.getByRole('heading', { name: 'Example Generation' }).waitFor();
+	await page.getByRole('link', { name: 'Example Generation', exact: true }).click();
+	await page.getByRole('heading', { name: 'Example Generation', exact: true }).waitFor();
 	remember('generation page renders');
-	await page.getByText('31 days').waitFor();
+	await page.getByText('90 days').waitFor();
 	remember('generation calendar span renders');
 
-	await page.getByRole('link', { name: /Example Game A/ }).click();
+	await page.getByRole('link', { name: /Pokémon Red Version/ }).click();
+	await page.getByText('Chose a starter').first().waitFor();
+	await page.locator('img[src^="blob:"]').first().waitFor();
+	remember('example memories render with images');
+
+	await page.goto(BASE);
+	await page.getByRole('link', { name: 'Example Generation II' }).click();
+	await page.getByRole('link', { name: /Pokémon Crystal Version/ }).click();
 	await page.getByText('Pre-Badge 1 (Caught 10)').waitFor();
 	remember('game page renders checklist');
 
@@ -139,14 +146,14 @@ try {
 	remember('completion and edited date survive reload');
 
 	await page.getByRole('link', { name: /Changelog/ }).click();
-	await page.getByText('Completed Collect every item in the region in Example Game A').waitFor();
+	await page.getByText('Completed Collect every item in the region in Pokémon Crystal Version').waitFor();
 	await page.getByText('Oct 4, 2026').first().waitFor();
 	remember('changelog auto-entry created and follows the edited date');
 
 	console.log('\nchecklist drag reordering');
 	await page.goto(BASE);
-	await page.getByRole('link', { name: 'Example Generation' }).click();
-	await page.getByRole('link', { name: /Example Game A/ }).click();
+	await page.getByRole('link', { name: 'Example Generation II' }).click();
+	await page.getByRole('link', { name: /Pokémon Crystal Version/ }).click();
 	await page.getByRole('button', { name: 'Edit' }).click();
 
 	/**
@@ -178,7 +185,7 @@ try {
 	await dragRow('Optional side quest', 'Collect every item in the region', 'before');
 	await page.waitForFunction(() => {
 		const data = JSON.parse(localStorage.getItem('pkmn-tracker-data') ?? 'null');
-		const labels = data?.generations?.[0]?.games?.[0]?.checklist?.map(
+		const labels = data?.generations?.[1]?.games?.[0]?.checklist?.map(
 			/** @param {{ label: string }} item */ (item) => item.label
 		);
 		return labels?.indexOf('Optional side quest') === 2;
@@ -188,7 +195,7 @@ try {
 	await dragRow('Defeat the gym leader', 'Defeat the gym trainers', 'before');
 	await page.waitForFunction(() => {
 		const data = JSON.parse(localStorage.getItem('pkmn-tracker-data') ?? 'null');
-		const labels = data?.generations?.[0]?.games?.[0]?.checklist?.[1]?.children?.map(
+		const labels = data?.generations?.[1]?.games?.[0]?.checklist?.[1]?.children?.map(
 			/** @param {{ label: string }} item */ (item) => item.label
 		);
 		return labels?.[0] === 'Defeat the gym leader';
@@ -198,7 +205,7 @@ try {
 	await dragRow('Defeat the gym leader', 'Optional side quest', 'before');
 	await page.waitForFunction(() => {
 		const data = JSON.parse(localStorage.getItem('pkmn-tracker-data') ?? 'null');
-		return data?.generations?.[0]?.games?.[0]?.checklist?.[1]?.children?.[0]?.label === 'Defeat the gym leader';
+		return data?.generations?.[1]?.games?.[0]?.checklist?.[1]?.children?.[0]?.label === 'Defeat the gym leader';
 	});
 	remember('cross-level drops are ignored');
 
@@ -238,8 +245,8 @@ try {
 
 	console.log('\nchangelog editing + deferred state');
 	await page.goto(BASE);
-	await page.getByRole('link', { name: 'Example Generation' }).click();
-	await page.getByRole('link', { name: /Example Game B/ }).click();
+	await page.getByRole('link', { name: 'Example Generation II' }).click();
+	await page.getByRole('link', { name: /Pokémon Gold Version/ }).click();
 	await page.getByRole('button', { name: 'Edit' }).click();
 	const row = page.locator('[id^="item-"]').filter({ hasText: 'Beat the Elite Four' }).first();
 	await row.getByTitle('Mark as deferred (intentionally skipped)').click();
